@@ -6,11 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.APPPULSE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'apppulse-mobile-'));
+process.env.APPSTORESPY_API_KEY = ''; // set before .env is read: the tests never run on the real key
 const { db, setSetting } = await import('../src/db.js');
 const { loadPlatforms, platform, platforms } = await import('../src/core/registry.js');
 await loadPlatforms();
 const { loadProviders, provider, providers, saveEstimate } = await import('../src/modules/mobile/estimates.js');
-const { estimateAndSave } = await import('../src/modules/mobile/sync.js');
+const { estimateAndSave, importRealApp } = await import('../src/modules/mobile/sync.js');
 const { runRealSync } = await import('../src/sync.js');
 
 // No network in this file: every store and provider request fails fast.
@@ -26,7 +27,7 @@ test('mobile is a registered platform the free-source runner skips', () => {
   assert.equal(mobile.sources.length, 0);
   assert.equal(typeof mobile.sync.run, 'function');
   assert.equal(typeof mobile.afterSync, 'function');
-  assert.deepEqual(providers().map(p => p.id), ['sensortower', 'app-ads', 'appmagic', 'apple-ads'], 'built-in providers come from scanning ./estimates');
+  assert.deepEqual(providers().map(p => p.id), ['sensortower', 'appstorespy', 'app-ads', 'appmagic', 'apple-ads'], 'built-in providers come from scanning ./estimates');
 });
 
 test('a new provider file is picked up and its numbers land in game_metrics', async () => {
@@ -38,7 +39,7 @@ test('a new provider file is picked up and its numbers land in game_metrics', as
     metrics: d => ({ downloads_month: d.dl, revenue_month: d.rev, skipped: null }),
   };`);
   await loadProviders(dir);
-  assert.deepEqual(providers('batch', 'both').map(p => p.id), ['fakefigures', 'sensortower', 'app-ads']);
+  assert.deepEqual(providers('batch', 'both').map(p => p.id), ['fakefigures', 'sensortower', 'appstorespy', 'app-ads']);
 
   await estimateAndSave([{ store: 'gp', id: 'com.test.game', kind: 'game', title: 'Test Game', developer: 'Dev' }]);
 
@@ -81,11 +82,14 @@ test('runRealSync drives the module through sync.run + afterSync and keeps the s
   setSetting('sync', Object.fromEntries(platforms().filter(p => !p.sync?.run).map(p => [p.id, false])));
   const free = platforms().filter(p => p.free !== false && p.sources.length).map(p => p.id);
   db.prepare("INSERT INTO apps (store, id, title, developer, icon) VALUES ('gp', 'mock.one', 'Mock', 'Dev', '/icon/local/mock.svg')").run();
+  // a fresh hit, for the rebuild that afterSync runs to flag
+  db.prepare("UPDATE apps SET released = date('now'), downloads_month = 600000 WHERE store = 'gp' AND id = 'com.test.game'").run();
   const st = await runRealSync({ countries: ['us'], limitPerChart: 5, clearMock: true });
   assert.equal(st.error, null);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM apps WHERE id = 'mock.one'").get().n, 0, 'clearMock hook removed the demo row');
   assert.equal(st.running, false);
-  assert.equal(st.steps, 2 + providers('batch', 'both').length + 1);
+  // charts, details, every sync-time provider that is on (AppstoreSpy is off without a key), the rebuild
+  assert.equal(st.steps, 2 + (providers('batch', 'both').length - 1) + 1);
   assert.equal(st.log.length, st.steps, 'one log line per step');
   assert.equal(st.errors, 6 + 1, '6 chart requests + the throwing test provider');
 
@@ -100,6 +104,87 @@ test('runRealSync drives the module through sync.run + afterSync and keeps the s
   assert.equal(result.charts.length, 6);
   assert.ok(result.charts.every(c => c.failed === 1 && c.ok === 0));
   assert.deepEqual(result.spy, [{ store: 'gp', task: 'metrics', apps: 0, asked: 0 }, { store: 'ios', task: 'metrics', apps: 0, asked: 0 }]);
-  // afterSync ran: the two rows written above were scored (signal_fresh is only reset by the rebuild).
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM apps WHERE signal_fresh = 0').get().n, 2);
+  // afterSync ran: the rebuild flagged the fresh hit.
+  assert.equal(db.prepare("SELECT signal_kind FROM apps WHERE store = 'gp' AND id = 'com.test.game'").get().signal_kind, 'launch');
+});
+
+// AppstoreSpy with a key, against a stubbed API: nothing here leaves the process.
+test('AppstoreSpy: figures, catalogue, 12-month charts and credits in a sync; one paid lookup on import', async () => {
+  const spy = provider('appstorespy');
+  assert.equal(spy.enabled({ options: {} }), false, 'off without a key');
+  process.env.APPSTORESPY_API_KEY = 'test-key';
+  assert.equal(spy.enabled({ options: {} }), true);
+  assert.equal(spy.enabled({ options: { source: 'orb' } }), false, 'off when the sync runs on the other paid source');
+  assert.equal(platform('mobile').sync.steps({}) - platform('mobile').sync.steps({ source: 'orb' }), 3, 'its figures, its catalogue, its charts');
+
+  const game = {
+    id: 'com.spy.game', name: 'Spy Game', developer_name: 'Spy Dev', category: 'GAME_PUZZLE', category_type: 'GAME',
+    release_date: new Date().toISOString().slice(0, 10), revenue_month: 50000, revenue_lifetime: 900000,
+    downloads_month: 600000, downloads_daily: 20000, downloads_exact: 5000000,
+  };
+  let credits = 1000;
+  const calls = [];
+  const stub = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (u.hostname !== 'api.appstorespy.com') return stub();
+    assert.equal(init.headers['API-KEY'], 'test-key');
+    const body = init.body ? JSON.parse(init.body) : {};
+    calls.push(`${init.method} ${u.pathname}`);
+    let data = [];
+    let cost = 1;
+    if (u.pathname === '/v1/play/info/countries') cost = 0;
+    else if (u.pathname === '/v1/play/apps/query') data = { data: body.filter.category_type === 'GAME' && body.sort === '-revenue_month' && !body.filter.release_date ? [game] : [] };
+    else if (u.pathname === '/v1/play/estimates' && u.searchParams.get('id') === game.id) data = [{ month: '2026-10-01', downloads: 500000, revenue: 40000 }];
+    else if (u.pathname === `/v1/play/apps/${game.id}/installs_daily`) data = [{ date: '2026-11-01', ipd: 20000 }];
+    else if (u.pathname === '/v1/ios/apps/42') data = { id: '42', name: 'Other Game', developer_name: 'Dev', category_type: 'GAME', revenue_month: 777, downloads_month: 8888, rating_avg: 4.44 };
+    else if (u.pathname === '/v1/ios/apps/query') data = { data: [] };
+    credits -= cost;
+    return new Response(JSON.stringify(data), { status: 200, headers: { 'x-cost': String(cost), 'x-remaining-credits': String(credits) } });
+  };
+
+  try {
+    const st = await runRealSync({ countries: ['us'], limitPerChart: 5 });
+    assert.equal(st.error, null);
+    assert.equal(st.log.length, st.steps, 'one log line per step');
+    assert.deepEqual(st.log.map(l => l.phase).filter(p => p.includes('AppstoreSpy')),
+      ['Lấy doanh thu/lượt tải (AppstoreSpy)', 'Mở rộng danh mục game & app từ AppstoreSpy', 'Lấy biểu đồ 12 tháng (AppstoreSpy)']);
+
+    const row = db.prepare("SELECT * FROM apps WHERE store = 'gp' AND id = 'com.spy.game'").get();
+    assert.deepEqual({ title: row.title, kind: row.kind, revenue_month: row.revenue_month, revenue_lifetime: row.revenue_lifetime, downloads_month: row.downloads_month, downloads_daily: row.downloads_daily, signal_kind: row.signal_kind },
+      { title: 'Spy Game', kind: 'game', revenue_month: 50000, revenue_lifetime: 900000, downloads_month: 600000, downloads_daily: 20000, signal_kind: 'launch' }, 'a catalogue game is tracked and scored');
+    assert.equal(JSON.parse(row.spy_json).downloads_exact, 5000000);
+    const monthly = JSON.parse(row.monthly_json);
+    assert.deepEqual([monthly.months, monthly.daily], [[{ month: '2026-10', downloads: 500000, revenue: 40000 }], [{ date: '2026-11-01', ipd: 20000 }]]);
+    assert.deepEqual(metrics("game_id = 'gp:com.spy.game' AND source = 'appstorespy'").map(m => [m.metric, m.value, m.kind]), [
+      ['downloads_daily', 20000, 'estimate'], ['downloads_exact', 5000000, 'estimate'], ['downloads_month', 600000, 'estimate'],
+      ['revenue_lifetime', 900000, 'estimate'], ['revenue_month', 50000, 'estimate'],
+    ]);
+
+    const run = db.prepare('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 1').get();
+    assert.equal(JSON.parse(run.options_json).source, 'spy');
+    const result = JSON.parse(run.result_json);
+    assert.deepEqual(result.spy.filter(l => l.task !== 'monthly'), [
+      { store: 'gp', task: 'metrics', apps: 0, asked: 0 }, { store: 'ios', task: 'metrics', apps: 0, asked: 0 },
+      { store: 'gp', task: 'catalogue', apps: 1, asked: 1 }, { store: 'ios', task: 'catalogue', apps: 0, asked: 0 },
+    ]);
+    assert.ok(result.spy.some(l => l.task === 'monthly' && l.store === 'gp' && l.apps >= 1));
+    assert.deepEqual(result.credits, { before: 1000, after: credits });
+    assert.equal(1000 - credits, calls.filter(c => !c.endsWith('/info/countries')).length, 'every paid call is metered');
+    assert.ok(db.prepare("SELECT COUNT(*) AS n FROM credit_log WHERE source = 'sync:catalogue' AND change = -1").get().n >= 12);
+
+    // Import: the store lookup fails in this file, so only the provider's single-app path is checked.
+    calls.length = 0;
+    const found = await spy.fetch([{ store: 'ios', id: '42' }], undefined, { country: 'us', source: 'import', admin: 'admin@example.test' });
+    assert.deepEqual(calls, ['GET /v1/ios/apps/42']);
+    const app = { store: 'ios', id: '42' };
+    spy.apply(app, found.get('ios:42'));
+    assert.deepEqual([app.revenue_month, app.downloads_month, app.appstorespy.score, app.spy.revenue_month], [777, 8888, 4.4, 777]);
+    assert.equal(db.prepare("SELECT admin FROM credit_log WHERE source = 'import' ORDER BY id DESC LIMIT 1").get().admin, 'admin@example.test');
+    await assert.rejects(importRealApp('ios', '42'), /App Store/, 'no store detail, no row, no credit spent');
+    assert.deepEqual(calls, ['GET /v1/ios/apps/42']);
+  } finally {
+    globalThis.fetch = stub;
+    process.env.APPSTORESPY_API_KEY = '';
+  }
 });

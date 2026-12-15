@@ -13,7 +13,7 @@ const PORT = 3800 + (process.pid % 90);
 test('fresh data dir: boots, lists every module, serves every module list route', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apppulse-fresh-'));
   const child = spawn(process.execPath, ['server.js'], {
-    cwd: ROOT, env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: 'ignore',
+    cwd: ROOT, env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', APPSTORESPY_API_KEY: '' }, stdio: 'ignore',
   });
   try {
     const base = `http://127.0.0.1:${PORT}`;

@@ -1268,6 +1268,15 @@ progress { width: 100%; height: 8px; accent-color: var(--color-primary); }
 .chart-tip [data-field='downloads']::before { background: var(--color-accent); }
 .chart-tip [data-field='daily']::before { background: var(--color-primary); }
 
+/* Colour key under the chart: a dot in each line's colour, its name, and the axis its ticks sit on. */
+.chart-legend { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-xs); }
+.chart-legend li { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-fg); }
+.chart-legend i { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+.chart-legend small { color: var(--color-muted-fg); font-size: inherit; }
+.chart-legend [data-field='revenue'] i { background: var(--color-up); }
+.chart-legend [data-field='downloads'] i { background: var(--color-accent); }
+.chart-legend [data-field='daily'] i { background: var(--color-primary); }
+
 .flag-list { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .flag { width: 28px; height: 21px; border-radius: 2px; }
 
@@ -1326,6 +1335,10 @@ button.meta-ad { padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .trend-line[data-field='daily'] { stroke: var(--color-primary); }
 /* Its header: the name over a legend, each line's colour drawn as a short dash in front of the measure it stands for. */
 .data-table th > .th-stack { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.th-trend-top { display: inline-flex; align-items: center; gap: var(--space-1); }
+.trend-batch-btn, .trend-fetch-btn { width: 24px; height: 24px; padding: 0; color: var(--color-muted-fg); }
+.trend-batch-btn:hover, .trend-fetch-btn:hover { color: var(--color-primary); }
+.trend-batch-btn[aria-busy='true'], .trend-fetch-btn[aria-busy='true'] { opacity: 0.55; cursor: progress; }
 .trend-legend { display: flex; gap: var(--space-2); font-weight: 500; }
 .trend-legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
 .trend-legend span::before { content: ''; width: 10px; height: 2px; border-radius: 1px; background: currentColor; }

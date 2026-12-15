@@ -45,7 +45,8 @@ before(async () => {
   fs.copyFileSync(FIXTURE, path.join(dir, 'apppulse.db'));
   child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1' },
+    // no AppstoreSpy key: the server never calls the paid API from a test, whatever .env holds
+    env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', APPSTORESPY_API_KEY: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

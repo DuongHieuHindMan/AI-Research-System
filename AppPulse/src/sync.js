@@ -1,7 +1,10 @@
 // App-level sync orchestration. It names no platform: every step comes from the registry (src/core/registry.js).
+import { loadEnv } from './auth.js';
 import { db, getSetting } from './db.js';
 import { loadPlatforms, platforms } from './core/registry.js';
 import { runPlatformSync } from './core/sync-runner.js';
+
+loadEnv(); // API keys in .env reach the CLI runs below too, not only the server
 
 export const syncState = {
   running: false,
@@ -83,7 +86,8 @@ export async function runFreeSourcesSync({ sources = freePlatforms().map(p => p.
 
 /**
  * Full sync: every platform with its own sync.run, then every free platform through the source runner,
- * then the afterSync hooks. `options` (countries, stores, limitPerChart, clearMock…) reach sync.run untouched.
+ * then the afterSync hooks, then the sync.finish hooks. `options` (countries, stores, limitPerChart, clearMock,
+ * source…) reach sync.run and sync.finish untouched.
  */
 export async function runRealSync(options = {}) {
   if (syncState.running) return syncState;
@@ -95,16 +99,19 @@ export async function runRealSync(options = {}) {
   const wantedPlatforms = new Set(freePlatforms().filter(on).map(p => p.id));
 
   const startedAt = new Date().toISOString();
-  const totalSteps = custom.reduce((n, p) => n + (p.sync.steps ?? 1), 0) + wantedPlatforms.size + 1;
+  // sync.steps: a number, or a function of the options when the count depends on them
+  const stepsOf = p => (typeof p.sync.steps === 'function' ? p.sync.steps(options) : p.sync.steps ?? 1);
+  const totalSteps = custom.reduce((n, p) => n + stepsOf(p), 0) + wantedPlatforms.size + 1;
   Object.assign(syncState, { running: true, step: 0, steps: totalSteps, phase: 'Khởi tạo', done: 0, total: 0, errors: 0, log: [], error: null });
 
   const result = emptyResult();
   const record = {}; // what each sync.run reports for options_json: kinds, stores, countries, depth
+  const ctx = p => ({ platform: p, options, settings, state: syncState, result, record, logStep });
 
   try {
     if (options.clearMock) for (const p of platforms()) p.clearMock?.();
 
-    for (const p of custom) await p.sync.run({ platform: p, options, settings, state: syncState, result, record, logStep });
+    for (const p of custom) await p.sync.run(ctx(p));
 
     // every free platform module, one step each
     await syncModulePlatforms(wantedPlatforms, result);
@@ -119,6 +126,9 @@ export async function runRealSync(options = {}) {
     syncState.done = 4;
     logStep(syncState.phase, 4, 4, 0, t0);
 
+    // what a custom sync can only do once the derived data exists
+    for (const p of custom) await p.sync.finish?.(ctx(p));
+
     insertRun(startedAt, { source: 'public', kinds: [], ...Object.fromEntries(freePlatforms().map(p => [p.id, wantedPlatforms.has(p.id)])), ...record }, result, syncState.errors, null);
   } catch (err) {
     syncState.error = err.message;
@@ -130,8 +140,13 @@ export async function runRealSync(options = {}) {
 }
 
 // CLI entry: platform modules must be loaded before any sync touches their tables.
-if (process.argv.includes('--free-only') || process.argv.includes('--run')) await loadPlatforms();
-if (process.argv.includes('--free-only')) {
+// A module adds its own flag with `cli: { '--flag': run }`.
+const flags = process.argv.slice(2).filter(a => a.startsWith('--'));
+if (flags.length) await loadPlatforms();
+const moduleCli = flags.length ? platforms().flatMap(p => Object.entries(p.cli ?? {})).find(([flag]) => flags.includes(flag)) : null;
+if (moduleCli) {
+  await moduleCli[1]();
+} else if (process.argv.includes('--free-only')) {
   console.log(`Starting free sources sync (${freePlatforms().map(p => p.label).join(', ')})...`);
   const st = await runFreeSourcesSync();
   console.log('Free sync finished:', JSON.stringify({ error: st.error, errors: st.errors, log: st.log }, null, 2));

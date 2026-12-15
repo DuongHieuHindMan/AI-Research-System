@@ -1,11 +1,12 @@
 // Mobile stores (Google Play + App Store): the base view of the app, not a section.
-// Owns apps, pairs, waves, linked_groups and credit_log. Does not use the source runner: sync.run fetches the stores
-// (./lib), then every estimate provider (./estimates/*.js, see ./estimates.js).
+// Owns apps (+ its search index apps_fts), pairs, waves, linked_groups and credit_log. Does not use the source runner:
+// sync.run fetches the stores (./lib), then every estimate provider (./estimates/*.js, see ./estimates.js).
 import { db } from '../../db.js';
 import { providers } from './estimates.js';
+import { hasSpyApiKey, spyEnabled } from './lib/appstorespy.js';
 import { mobileMeta } from './repo.js';
 import { routes } from './routes.js';
-import { rebuildPairsSignalsWavesAndLinks, runStoreSync } from './sync.js';
+import { finishStoreSync, rebuildPairsSignalsWavesAndLinks, runSpyCatalogueSync, runStoreSync } from './sync.js';
 
 export default {
   id: 'mobile',
@@ -16,6 +17,7 @@ export default {
   section: false,
 
   migrate(db) {
+    const hadSearchIndex = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'apps_fts'").get();
     db.exec(`
       CREATE TABLE IF NOT EXISTS apps (
         store TEXT NOT NULL,
@@ -121,14 +123,50 @@ export default {
         status INTEGER,
         error TEXT
       );
+
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_store_rev ON apps (kind, store, revenue_month DESC);
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_rev ON apps (kind, revenue_month DESC);
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_dl ON apps (kind, downloads_month DESC);
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_daily ON apps (kind, downloads_daily DESC);
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_released ON apps (kind, released DESC);
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_signal ON apps (kind, signal_kind) WHERE signal_kind IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_apps_kind_wave ON apps (kind, wave_index) WHERE wave_index IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_apps_store_dev ON apps (store, developer);
+      CREATE INDEX IF NOT EXISTS idx_apps_title_nocase ON apps (title COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS idx_pairs_ios ON pairs (ios_id, status);
+      CREATE INDEX IF NOT EXISTS idx_pairs_gp ON pairs (gp_id, status);
+
+      CREATE VIRTUAL TABLE IF NOT EXISTS apps_fts USING fts5(
+        title,
+        developer,
+        id,
+        store UNINDEXED,
+        kind UNINDEXED,
+        content='apps',
+        content_rowid='rowid'
+      );
+      CREATE TRIGGER IF NOT EXISTS apps_ai AFTER INSERT ON apps BEGIN
+        INSERT INTO apps_fts(rowid, title, developer, id, store, kind) VALUES (new.rowid, new.title, new.developer, new.id, new.store, new.kind);
+      END;
+      CREATE TRIGGER IF NOT EXISTS apps_ad AFTER DELETE ON apps BEGIN
+        INSERT INTO apps_fts(apps_fts, rowid, title, developer, id, store, kind) VALUES('delete', old.rowid, old.title, old.developer, old.id, old.store, old.kind);
+      END;
+      CREATE TRIGGER IF NOT EXISTS apps_au AFTER UPDATE OF title, developer, id ON apps BEGIN
+        INSERT INTO apps_fts(apps_fts, rowid, title, developer, id, store, kind) VALUES('delete', old.rowid, old.title, old.developer, old.id, old.store, old.kind);
+        INSERT INTO apps_fts(rowid, title, developer, id, store, kind) VALUES (new.rowid, new.title, new.developer, new.id, new.store, new.kind);
+      END;
     `);
+    // The triggers only index rows written from now on: a database older than the search index is indexed once here,
+    // or the list search and /api/find would find none of its apps.
+    if (!hadSearchIndex) db.exec("INSERT INTO apps_fts(apps_fts) VALUES('rebuild')");
   },
 
   sync: {
     label: 'Đồng bộ Google Play · App Store',
-    // charts + details, then one step per sync-time estimate provider
-    get steps() { return 2 + providers('batch', 'both').length; },
+    // charts + details, one step per sync-time estimate provider that is on, and AppstoreSpy's catalogue and 12-month charts
+    steps: options => 2 + providers('batch', 'both').filter(p => p.enabled?.({ options }) !== false).length + (spyEnabled(options) ? 2 : 0),
     run: runStoreSync,
+    finish: finishStoreSync,
   },
 
   afterSync: rebuildPairsSignalsWavesAndLinks,
@@ -141,4 +179,14 @@ export default {
   counts: () => ({}),
 
   routes,
+
+  // node src/sync.js --spy-catalogue
+  cli: {
+    '--spy-catalogue': async () => {
+      console.log('Starting AppstoreSpy catalogue expansion (GP + iOS games & apps)...');
+      console.log('Catalogue sync finished:', JSON.stringify(await runSpyCatalogueSync(), null, 2));
+    },
+  },
+
+  startupLog: () => [`AppstoreSpy API: ${hasSpyApiKey() ? 'ACTIVE (APPSTORESPY_API_KEY loaded)' : 'OFF (chưa điền APPSTORESPY_API_KEY trong .env)'}`],
 };

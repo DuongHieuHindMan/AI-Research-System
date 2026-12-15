@@ -351,7 +351,7 @@ async function handleApi(req, res, urlObj, auth) {
     if (!syncState.running) {
       // Options go to the platforms' own sync.run as they are; an empty list means that platform's default.
       const list = v => (Array.isArray(v) && v.length ? v : undefined);
-      runRealSync({ countries: list(body.countries), stores: list(body.stores), limitPerChart: 35 })
+      runRealSync({ countries: list(body.countries), stores: list(body.stores), limitPerChart: 35, source: body.source })
         .catch(err => console.error('Real sync error:', err));
     }
     return sendJson(res, syncState);
@@ -475,6 +475,7 @@ function getLanIps() {
 
 server.listen(PORT, HOST, () => {
   console.log(`AppPulse running locally at: http://127.0.0.1:${PORT}/ (Owner mode)`);
+  for (const p of platforms()) for (const line of p.startupLog?.() ?? []) console.log(line);
   for (const ip of getLanIps()) {
     console.log(`AppPulse LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }

@@ -1,8 +1,4 @@
-# Runtime data: each machine builds its own DB via `npm start` + `npm run sync:free` (see docs/PLAN-platform-modules.md)
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/backup/
-data/icon-cache/
-node_modules/
+# Secrets and runtime data: kept on disk, never in git. Each machine builds its own DB via `npm start` + `npm run sync:free` (see docs/PLAN-platform-modules.md)
 .env
+data/
+node_modules/

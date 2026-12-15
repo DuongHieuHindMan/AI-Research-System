@@ -55,21 +55,23 @@ export function saveEstimate(prov, app, data, { columns = true } = {}) {
 /**
  * Runs every sync-time provider over `apps`, one after the other; apply() folds each answer into its app object.
  * A provider that throws is skipped (hooks.after gets the error) so one dead provider never stops a sync.
- * hooks: { progress, before(prov), after(prov, found, error) }. Returns [{ prov, found }] for saveEstimates().
+ * hooks: { progress, ctx, before(prov), after(prov, found, error) }; `ctx` is handed to enabled() and fetch().
+ * Returns [{ prov, found }] for saveEstimates().
  */
 export async function fetchEstimates(apps, hooks = {}) {
   const answers = [];
   for (const prov of providers('batch', 'both')) {
+    if (prov.enabled?.(hooks.ctx) === false) continue; // off for this run: no step, no request
     hooks.before?.(prov);
     let found = new Map();
     let error = null;
-    try { found = (await prov.fetch(apps, hooks.progress)) ?? found; } catch (err) { error = err; }
+    try { found = (await prov.fetch(apps, hooks.progress, hooks.ctx)) ?? found; } catch (err) { error = err; }
     for (const a of apps) {
       const data = found.get(appKey(a));
       if (data != null) prov.apply?.(a, data);
     }
     answers.push({ prov, found });
-    hooks.after?.(prov, found, error);
+    await hooks.after?.(prov, found, error);
   }
   return answers;
 }
