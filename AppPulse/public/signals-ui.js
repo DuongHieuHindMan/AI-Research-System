@@ -48,7 +48,7 @@ export function rowHtml(a) {
     <td class="num signal-extra">${perStore(a.listings, l => compact(l.downloads_daily || null))}</td>
     <td class="num signal-extra" data-field="revenue">${perStore(a.listings, l => money(l.revenue_month))}</td>
     <td class="num signal-extra" data-field="downloads">${perStore(a.listings, l => compact(l.downloads_month || null))}</td>
-    <td>${perStore(a.listings, l => trendCell(l.monthly))}</td>
+    <td>${perStore(a.listings, l => trendCell(l.monthly, l))}</td>
   </tr>`;
 }
 
@@ -86,7 +86,7 @@ export function signalTable(rows, head, gameCell, apps = false) {
         ${head('daily', t('downloadsDay'), 'num')}
         ${head('revenue_month', t('revenueMonth'), 'num')}
         ${head('downloads_month', t('downloadsMonth'), 'num')}
-        <th scope="col">${trendHead()}</th>
+        <th scope="col">${trendHead(true)}</th>
       </tr></thead>
       <tbody>${rows.map(rowHtml).join('')}</tbody>
     </table>`;

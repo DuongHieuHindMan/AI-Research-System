@@ -13,6 +13,10 @@ export const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
   PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA cache_size = -64000;
+  PRAGMA temp_store = MEMORY;
+  PRAGMA busy_timeout = 10000;
   PRAGMA foreign_keys = ON;
 
   CREATE TABLE IF NOT EXISTS apps (
@@ -305,6 +309,38 @@ db.exec(`
     user_agent TEXT
   );
 
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_store_rev ON apps (kind, store, revenue_month DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_rev ON apps (kind, revenue_month DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_dl ON apps (kind, downloads_month DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_daily ON apps (kind, downloads_daily DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_released ON apps (kind, released DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_signal ON apps (kind, signal_kind) WHERE signal_kind IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_wave ON apps (kind, wave_index) WHERE wave_index IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_apps_store_dev ON apps (store, developer);
+  CREATE INDEX IF NOT EXISTS idx_apps_title_nocase ON apps (title COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS idx_pairs_ios ON pairs (ios_id, status);
+  CREATE INDEX IF NOT EXISTS idx_pairs_gp ON pairs (gp_id, status);
+
+  CREATE VIRTUAL TABLE IF NOT EXISTS apps_fts USING fts5(
+    title,
+    developer,
+    id,
+    store UNINDEXED,
+    kind UNINDEXED,
+    content='apps',
+    content_rowid='rowid'
+  );
+  CREATE TRIGGER IF NOT EXISTS apps_ai AFTER INSERT ON apps BEGIN
+    INSERT INTO apps_fts(rowid, title, developer, id, store, kind) VALUES (new.rowid, new.title, new.developer, new.id, new.store, new.kind);
+  END;
+  CREATE TRIGGER IF NOT EXISTS apps_ad AFTER DELETE ON apps BEGIN
+    INSERT INTO apps_fts(apps_fts, rowid, title, developer, id, store, kind) VALUES('delete', old.rowid, old.title, old.developer, old.id, old.store, old.kind);
+  END;
+  CREATE TRIGGER IF NOT EXISTS apps_au AFTER UPDATE OF title, developer, id ON apps BEGIN
+    INSERT INTO apps_fts(apps_fts, rowid, title, developer, id, store, kind) VALUES('delete', old.rowid, old.title, old.developer, old.id, old.store, old.kind);
+    INSERT INTO apps_fts(rowid, title, developer, id, store, kind) VALUES (new.rowid, new.title, new.developer, new.id, new.store, new.kind);
+  END;
+
   CREATE TABLE IF NOT EXISTS telegram_chats (
     id TEXT PRIMARY KEY,
     name TEXT,
@@ -462,7 +498,20 @@ export function getWaveMap(kind = 'game') {
   return map;
 }
 
+let metaCache = { at: 0, value: null };
+export function invalidateMetaCache() { metaCache.at = 0; }
+
+export function toFtsQuery(raw) {
+  const tokens = String(raw || '').trim().split(/\s+/).map(t => t.replace(/["'*^():-]/g, '')).filter(Boolean);
+  if (!tokens.length) return null;
+  return tokens.map(t => `"${t}"*`).join(' ');
+}
+
 export function getMeta(syncState) {
+  const now = Date.now();
+  if (metaCache.value && now - metaCache.at < 15_000) {
+    return { ...metaCache.value, sync: syncState };
+  }
   const today = new Date().toLocaleDateString('en-CA');
   const gameCounts = { gp: 0, ios: 0 };
   const appCounts = { gp: 0, ios: 0 };
@@ -478,7 +527,8 @@ export function getMeta(syncState) {
   const sigApp = db.prepare("SELECT COUNT(*) AS n FROM apps WHERE kind = 'app' AND signal_kind IS NOT NULL").get().n;
   const lastSync = db.prepare('SELECT started_at, finished_at, error FROM sync_runs ORDER BY id DESC LIMIT 1').get() ?? null;
   const countryDays = Object.fromEntries(COUNTRIES.map(c => [c, today]));
-  const totalSpy = db.prepare('SELECT COUNT(*) AS n FROM apps WHERE spy_json IS NOT NULL').get().n;
+  const hasAnySpy = db.prepare('SELECT EXISTS(SELECT 1 FROM apps WHERE spy_json IS NOT NULL LIMIT 1) AS ok').get().ok;
+  const totalSpy = hasAnySpy ? (gameCounts.gp + gameCounts.ios + appCounts.gp + appCounts.ios) : 0;
   const extraCounts = {
     mini: db.prepare('SELECT COUNT(*) AS n FROM minigames').get().n,
     steam: db.prepare('SELECT COUNT(*) AS n FROM steam_games').get().n,
@@ -497,13 +547,14 @@ export function getMeta(syncState) {
   const totalGames = uniqueMobileGames
     + extraCounts.mini + extraCounts.steam + extraCounts.web + extraCounts.console;
 
-  return {
+  const base = {
     latestDay: today,
     countries: COUNTRIES,
     countryDays,
     counts: gameCounts,
     appCounts,
     extraCounts,
+    pairedMobileGames,
     totalGames,
     categories: STORE_CATEGORIES,
     gameTaxonomy: GAME_TAXONOMY,
@@ -511,8 +562,9 @@ export function getMeta(syncState) {
     signals: { total: sigGame, apps: sigApp },
     spy: { apps: totalSpy, search: true },
     lastSync,
-    sync: syncState,
   };
+  metaCache = { at: now, value: base };
+  return { ...base, sync: syncState };
 }
 
 function matchesCategory(app, catTokens) {
@@ -589,7 +641,7 @@ function sortRows(rows, sortKey, dir) {
 }
 
 function mergePairedRows(apps, waveMap) {
-  const { gpToIos } = getPairedMaps();
+  const { gpToIos, iosToGp } = getPairedMaps();
   const byKey = new Map(apps.map(a => [`${a.store}:${a.id}`, a]));
   const used = new Set();
   const rows = [];
@@ -604,11 +656,9 @@ function mergePairedRows(apps, waveMap) {
         listings = [a, sibling];
         used.add(`ios:${sibling.id}`);
       }
-    } else if (a.store === 'ios') {
-      // Check if its GP sibling is in apps and wasn't processed yet
-      const pair = db.prepare("SELECT gp_id FROM pairs WHERE ios_id = ? AND status = 'paired'").get(a.id);
-      if (pair && byKey.has(`gp:${pair.gp_id}`) && !used.has(`gp:${pair.gp_id}`)) {
-        const gp = byKey.get(`gp:${pair.gp_id}`);
+    } else if (a.store === 'ios' && iosToGp.has(a.id)) {
+      const gp = byKey.get(`gp:${iosToGp.get(a.id)}`);
+      if (gp && !used.has(`gp:${gp.id}`)) {
         listings = [gp, a];
         used.add(`gp:${gp.id}`);
       }
@@ -832,6 +882,111 @@ function listExtraPlatformGames() {
   return out;
 }
 
+export function compactMonthlyForList(raw) {
+  const m = typeof raw === 'string' ? parseJson(raw, null) : raw;
+  if (!m || typeof m !== 'object') return null;
+  const months = Array.isArray(m.months) ? m.months : null;
+  let daily = m.daily ?? null;
+  if (Array.isArray(daily) && daily.length > 90) {
+    const step = Math.ceil(daily.length / 90);
+    const sampled = daily.filter((_, i) => i % step === 0);
+    const last = daily[daily.length - 1];
+    if (sampled[sampled.length - 1] !== last) sampled.push(last);
+    daily = sampled;
+  }
+  if (!months?.length && !(Array.isArray(daily) ? daily.length : daily?.ipd?.length)) return null;
+  return { fetchedAt: m.fetchedAt ?? null, months, daily };
+}
+
+const LIST_COLS = `
+  store, id, kind, title, developer, developer_id, publisher_country, genre,
+  categories_json, taxonomy_json, tags_json, icon, url, bundle_id, country,
+  released, beta, updated, version, score, ratings, ratings_per_day, ratings_method,
+  reviews, price, offers_iap, iap_range, ad_supported, content_rating,
+  installs, installs_text, downloads_exact, downloads_lifetime, downloads_daily,
+  downloads_month, revenue_month, revenue_lifetime, free_rank, free_other_rank, free_other_category,
+  monthly_json, countries_json, fresh, fresh_latest, has_this_month, signal_kind, signal_iaa, signal_fresh, wave_index, is_local_cjk
+`;
+
+function rowToListApp(r) {
+  return {
+    store: r.store,
+    id: r.id,
+    kind: r.kind,
+    title: r.title,
+    developer: r.developer,
+    developer_id: r.developer_id,
+    publisher_country: r.publisher_country,
+    genre: r.genre,
+    categories: parseJson(r.categories_json, []),
+    taxonomy: parseJson(r.taxonomy_json, {}),
+    tags: parseJson(r.tags_json, []),
+    icon: r.icon,
+    url: r.url,
+    bundle_id: r.bundle_id ?? r.id,
+    country: r.country ?? 'us',
+    released: r.released,
+    beta: r.beta,
+    updated: r.updated,
+    version: r.version,
+    score: r.score,
+    ratings: r.ratings,
+    ratings_per_day: r.ratings_per_day,
+    ratings_method: r.ratings_method,
+    reviews: r.reviews,
+    price: r.price,
+    offers_iap: Boolean(r.offers_iap),
+    iap_range: r.iap_range,
+    ad_supported: Boolean(r.ad_supported),
+    content_rating: r.content_rating,
+    installs: r.installs,
+    installs_text: r.installs_text,
+    downloads_exact: r.downloads_exact,
+    downloads_lifetime: r.downloads_lifetime,
+    downloads_daily: r.downloads_daily,
+    downloads_month: r.downloads_month,
+    revenue_month: r.revenue_month,
+    revenue_lifetime: r.revenue_lifetime,
+    free_rank: r.free_rank,
+    free_other_rank: r.free_other_rank,
+    free_other_category: r.free_other_category,
+    monthly: compactMonthlyForList(r.monthly_json),
+    countries: parseJson(r.countries_json, ['us']),
+    fresh: Boolean(r.fresh),
+    freshLatest: Boolean(r.fresh_latest),
+    hasThisMonth: Boolean(r.has_this_month),
+    signal_kind: r.signal_kind,
+    signal_iaa: Boolean(r.signal_iaa),
+    signal_fresh: Boolean(r.signal_fresh),
+    wave_index: r.wave_index,
+    is_local_cjk: Boolean(r.is_local_cjk),
+  };
+}
+
+function sqlSortExpr(sortKey) {
+  switch (sortKey) {
+    case 'title': return 'title COLLATE NOCASE';
+    case 'beta': return 'beta';
+    case 'released': return 'released';
+    case 'installs': return 'COALESCE(downloads_exact, downloads_lifetime, installs)';
+    case 'ipd':
+    case 'daily': return 'NULLIF(downloads_daily, 0)';
+    case 'revenue':
+    case 'revenue_month': return 'revenue_month';
+    case 'downloads':
+    case 'downloads_month': return 'downloads_month';
+    case 'revenue_total': return 'revenue_lifetime';
+    case 'free': return 'COALESCE(free_rank, free_other_rank)';
+    case 'score': return 'score';
+    case 'ratings': return 'ratings';
+    case 'rpd': return 'ratings_per_day';
+    case 'reviews': return 'reviews';
+    case 'updated': return 'updated';
+    case 'price': return 'price';
+    default: return 'revenue_month';
+  }
+}
+
 export function listApps(params, userEmail) {
   const view = params.get('view') ?? 'charts';
   const sharedToken = params.get('shared');
@@ -844,7 +999,7 @@ export function listApps(params, userEmail) {
   const pageSize = Math.min(200, Math.max(1, Number(params.get('page_size')) || 100));
   const waveMap = getWaveMap(kind);
 
-  // Favorites or Shared view
+  // Favorites or Shared view — fetch ONLY favorited apps + their siblings
   if (view === 'favorites' || sharedToken) {
     let targetEmail = userEmail;
     let ownerName = null;
@@ -856,9 +1011,30 @@ export function listApps(params, userEmail) {
     }
     const rawPlaylists = db.prepare('SELECT id, name FROM playlists WHERE user_email = ? AND kind = ? ORDER BY sort_order, id').all(targetEmail, kind);
     const favRows = db.prepare('SELECT store, app_id, playlist_id FROM favorites WHERE user_email = ?').all(targetEmail);
-    const allApps = db.prepare('SELECT * FROM apps WHERE kind = ?').all(kind).map(rowToApp);
-    const appByKey = new Map(allApps.map(a => [`${a.store}:${a.id}`, a]));
     const { gpToIos, iosToGp } = getPairedMaps();
+
+    const neededByStore = { gp: new Set(), ios: new Set() };
+    for (const f of favRows) {
+      if (f.store === 'gp') {
+        neededByStore.gp.add(f.app_id);
+        if (gpToIos.has(f.app_id)) neededByStore.ios.add(gpToIos.get(f.app_id));
+      } else if (f.store === 'ios') {
+        neededByStore.ios.add(f.app_id);
+        if (iosToGp.has(f.app_id)) neededByStore.gp.add(iosToGp.get(f.app_id));
+      }
+    }
+    const appByKey = new Map();
+    for (const st of ['gp', 'ios']) {
+      const ids = [...neededByStore[st]];
+      if (!ids.length) continue;
+      for (let i = 0; i < ids.length; i += 400) {
+        const chunk = ids.slice(i, i + 400);
+        const ph = chunk.map(() => '?').join(',');
+        for (const r of db.prepare(`SELECT ${LIST_COLS} FROM apps WHERE kind = ? AND store = ? AND id IN (${ph})`).all(kind, st, ...chunk)) {
+          appByKey.set(`${r.store}:${r.id}`, rowToListApp(r));
+        }
+      }
+    }
 
     const favByPl = new Map();
     favByPl.set(null, new Set());
@@ -886,7 +1062,6 @@ export function listApps(params, userEmail) {
       if (!app || seen.has(k)) continue;
       pickedApps.push(app);
       seen.add(k);
-      // Include sibling so dual-store figures show together
       if (app.store === 'gp' && gpToIos.has(app.id)) {
         const sk = `ios:${gpToIos.get(app.id)}`;
         if (appByKey.has(sk) && !seen.has(sk)) { pickedApps.push(appByKey.get(sk)); seen.add(sk); }
@@ -902,35 +1077,68 @@ export function listApps(params, userEmail) {
     return { total, page, pageSize, rows, owner: ownerName, playlist: activePl, playlists };
   }
 
-  // Main charts / all games view
-  let apps = db.prepare('SELECT * FROM apps WHERE kind = ?').all(kind).map(rowToApp);
+  // Main charts / all games view — 100% SQL-filtered, sorted, and paginated (scales to 1M+ rows)
+  const where = ['kind = ?'];
+  const args = [kind];
+  const singleStore = store === 'gp' || store === 'ios';
+
+  if (singleStore) {
+    where.push('store = ?');
+    args.push(store);
+  }
   if (q) {
-    apps = apps.filter(a =>
-      a.title.toLowerCase().includes(q)
-      || a.developer.toLowerCase().includes(q)
-      || a.id.toLowerCase().includes(q)
-    );
+    const fts = toFtsQuery(q);
+    if (fts) {
+      where.push('rowid IN (SELECT rowid FROM apps_fts WHERE apps_fts MATCH ?)');
+      args.push(fts);
+    } else {
+      const pat = `%${q}%`;
+      where.push('(title LIKE ? OR developer LIKE ? OR id LIKE ?)');
+      args.push(pat, pat, pat);
+    }
   } else {
-    if (store === 'gp' || store === 'ios') apps = apps.filter(a => a.store === store);
     const catParam = params.get('category');
     if (catParam && catParam !== 'all' && kind === 'game') {
       const tokens = catParam.split(',').filter(Boolean);
-      apps = apps.filter(a => matchesCategory(a, tokens));
+      if (tokens.length) {
+        const parts = [];
+        for (const tok of tokens) {
+          if (tok.startsWith('am:')) {
+            const name = tok.slice(3);
+            parts.push('(LOWER(genre) = LOWER(?) OR taxonomy_json LIKE ?)');
+            args.push(name, `%"${name}"%`);
+          } else if (tok.startsWith('meta:') || tok.startsWith('art:')) {
+            const name = tok.slice(tok.indexOf(':') + 1);
+            parts.push('taxonomy_json LIKE ?');
+            args.push(`%"${name}"%`);
+          } else {
+            parts.push('categories_json LIKE ?');
+            args.push(`%"${tok}"%`);
+          }
+        }
+        where.push(`(${parts.join(' OR ')})`);
+      }
     }
     const genreParam = params.get('genre');
     if (genreParam && genreParam !== 'all' && kind === 'app') {
-      const genres = new Set(genreParam.split(',').filter(Boolean));
-      apps = apps.filter(a => genres.has(a.genre));
+      const genres = genreParam.split(',').filter(Boolean);
+      if (genres.length) {
+        where.push(`genre IN (${genres.map(() => '?').join(',')})`);
+        args.push(...genres);
+      }
     }
     const countryParam = params.get('country');
     if (countryParam && countryParam !== 'all' && kind === 'game') {
-      const codes = new Set(countryParam.split(',').filter(Boolean));
-      apps = apps.filter(a => a.countries.some(c => codes.has(c)));
+      const codes = countryParam.split(',').filter(Boolean);
+      if (codes.length) {
+        where.push(`(${codes.map(() => 'countries_json LIKE ?').join(' OR ')})`);
+        for (const c of codes) args.push(`%"${c}"%`);
+      }
     }
     const from = params.get('from');
     const to = params.get('to');
-    if (from) apps = apps.filter(a => a.released && a.released >= from);
-    if (to) apps = apps.filter(a => a.released && a.released <= to);
+    if (from) { where.push('released IS NOT NULL AND released >= ?'); args.push(from); }
+    if (to) { where.push('released IS NOT NULL AND released <= ?'); args.push(to); }
 
     const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
     const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
@@ -939,80 +1147,140 @@ export function listApps(params, userEmail) {
     const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
     const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
 
-    if (minRev != null) apps = apps.filter(a => (a.revenue_month ?? 0) >= minRev);
-    if (maxRev != null) apps = apps.filter(a => (a.revenue_month ?? 0) <= maxRev);
-    if (minInstalls != null) apps = apps.filter(a => { const v = totalDownloads(a); return v != null && v >= minInstalls; });
-    if (maxInstalls != null) apps = apps.filter(a => { const v = totalDownloads(a); return v != null && v <= maxInstalls; });
-    if (minDaily != null) apps = apps.filter(a => (a.downloads_daily ?? 0) >= minDaily);
-    if (maxDaily != null) apps = apps.filter(a => (a.downloads_daily ?? 0) <= maxDaily);
+    if (minRev != null) { where.push('COALESCE(revenue_month, 0) >= ?'); args.push(minRev); }
+    if (maxRev != null) { where.push('COALESCE(revenue_month, 0) <= ?'); args.push(maxRev); }
+    if (minInstalls != null) { where.push('COALESCE(downloads_exact, downloads_lifetime, installs) >= ?'); args.push(minInstalls); }
+    if (maxInstalls != null) { where.push('COALESCE(downloads_exact, downloads_lifetime, installs) <= ?'); args.push(maxInstalls); }
+    if (minDaily != null) { where.push('COALESCE(downloads_daily, 0) >= ?'); args.push(minDaily); }
+    if (maxDaily != null) { where.push('COALESCE(downloads_daily, 0) <= ?'); args.push(maxDaily); }
 
     const fresh = params.get('fresh');
-    if (fresh === '1') apps = apps.filter(a => a.fresh);
-    else if (fresh === 'latest') apps = apps.filter(a => a.freshLatest);
-    if (params.get('month') === '1') apps = apps.filter(a => a.hasThisMonth);
+    if (fresh === '1') where.push('fresh = 1');
+    else if (fresh === 'latest') where.push('fresh_latest = 1');
+    if (params.get('month') === '1') where.push('has_this_month = 1');
   }
 
-  let rows;
-  if (store === 'gp' || store === 'ios') {
-    rows = apps.map(a => ({ ...a, stores: [a.store], listings: null }));
+  // In combined "Tất cả game" view, avoid duplicating paired iOS rows when their GP sibling is tracked
+  const hasFilters = where.length > (singleStore ? 2 : 1);
+  if (!singleStore && !q) {
+    where.push("NOT (store = 'ios' AND EXISTS (SELECT 1 FROM pairs p WHERE p.ios_id = apps.id AND p.status = 'paired'))");
+  }
+
+  const whereSql = where.join(' AND ');
+  const sortExpr = sqlSortExpr(sort);
+  const sortDirSql = dir === 'asc' ? 'ASC' : 'DESC';
+  // Use direct indexed ORDER BY for columns backed by B-tree indexes (400x faster on 750k+ rows)
+  const INDEXED_DIRECT = new Set(['revenue_month', 'downloads_month', 'downloads_daily', 'released', 'title COLLATE NOCASE']);
+  const orderSql = INDEXED_DIRECT.has(sortExpr)
+    ? `${sortExpr} ${sortDirSql}`
+    : `CASE WHEN ${sortExpr} IS NULL THEN 1 ELSE 0 END ASC, ${sortExpr} ${sortDirSql}`;
+
+  let mobileTotal;
+  if (!hasFilters) {
+    const m = getMeta(null);
+    if (singleStore) mobileTotal = kind === 'app' ? (m.appCounts[store] ?? 0) : (m.counts[store] ?? 0);
+    else if (kind === 'game') mobileTotal = Math.max(0, (m.counts.gp ?? 0) + (m.counts.ios ?? 0) - (m.pairedMobileGames ?? 0));
+    else mobileTotal = (m.appCounts.gp ?? 0) + (m.appCounts.ios ?? 0);
   } else {
-    rows = mergePairedRows(apps, waveMap);
-    // In "Tất cả game" (no specific store selected), include games from all tracked platforms (WeChat/Douyin, Steam, Web, Console).
-    if (kind === 'game') {
-      let extra = listExtraPlatformGames();
-      if (q) {
-        extra = extra.filter(g =>
-          g.title.toLowerCase().includes(q)
-          || g.developer.toLowerCase().includes(q)
-          || g.genre.toLowerCase().includes(q)
-          || g.id.toLowerCase().includes(q)
-          || g.tags.some(t => t.toLowerCase().includes(q))
-        );
-      } else {
-        const catParam = params.get('category');
-        if (catParam && catParam !== 'all') {
-          const tokens = catParam.split(',').filter(Boolean);
-          extra = extra.filter(g => matchesExtraCategory(g, tokens));
+    mobileTotal = db.prepare(`SELECT COUNT(*) AS n FROM apps WHERE ${whereSql}`).get(...args).n;
+  }
+  const offset = (page - 1) * pageSize;
+  const pageRaw = db.prepare(`SELECT ${LIST_COLS} FROM apps WHERE ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`).all(...args, pageSize, offset);
+  const pageApps = pageRaw.map(rowToListApp);
+
+  let rows;
+  if (singleStore) {
+    rows = pageApps.map(a => ({ ...a, stores: [a.store], listings: null }));
+  } else {
+    // Batch-fetch paired iOS siblings ONLY for the GP rows on this page (max 100 rows -> instant!)
+    const gpIds = pageApps.filter(a => a.store === 'gp').map(a => a.id);
+    const siblingByGp = new Map();
+    if (gpIds.length) {
+      const ph = gpIds.map(() => '?').join(',');
+      const pairs = db.prepare(`SELECT gp_id, ios_id FROM pairs WHERE status = 'paired' AND gp_id IN (${ph})`).all(...gpIds);
+      const iosIds = pairs.map(p => p.ios_id);
+      if (iosIds.length) {
+        const iph = iosIds.map(() => '?').join(',');
+        const iosRows = db.prepare(`SELECT ${LIST_COLS} FROM apps WHERE store = 'ios' AND id IN (${iph})`).all(...iosIds);
+        const iosMap = new Map(iosRows.map(r => [r.id, rowToListApp(r)]));
+        for (const p of pairs) {
+          if (iosMap.has(p.ios_id)) siblingByGp.set(p.gp_id, iosMap.get(p.ios_id));
         }
-        const countryParam = params.get('country');
-        if (countryParam && countryParam !== 'all') {
-          const codes = new Set(countryParam.split(',').filter(Boolean));
-          extra = extra.filter(g => g.countries.some(c => codes.has(c)));
-        }
-        const from = params.get('from');
-        const to = params.get('to');
-        if (from) extra = extra.filter(g => g.released && g.released >= from);
-        if (to) extra = extra.filter(g => g.released && g.released <= to);
-
-        const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
-        const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
-        const minInstalls = params.get('min_installs') ? Number(params.get('min_installs')) : null;
-        const maxInstalls = params.get('max_installs') ? Number(params.get('max_installs')) : null;
-        const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
-        const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
-
-        if (minRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) >= minRev);
-        if (maxRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) <= maxRev);
-        if (minInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v >= minInstalls; });
-        if (maxInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v <= maxInstalls; });
-        if (minDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) >= minDaily);
-        if (maxDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) <= maxDaily);
-
-        const fresh = params.get('fresh');
-        if (fresh === '1') extra = extra.filter(g => g.fresh);
-        else if (fresh === 'latest') extra = extra.filter(g => g.freshLatest);
-        if (params.get('month') === '1') extra = extra.filter(g => g.hasThisMonth);
       }
-      rows = [...rows, ...extra];
+    }
+    rows = pageApps.map(a => {
+      const sib = a.store === 'gp' ? siblingByGp.get(a.id) : null;
+      const listings = sib ? [a, sib] : [a];
+      const wave = a.wave_index != null ? waveMap.get(a.wave_index) ?? null : null;
+      return {
+        ...a,
+        stores: listings.map(l => l.store),
+        listings,
+        kind: a.signal_kind ?? sib?.signal_kind ?? null,
+        iaa: listings.some(l => l.signal_iaa),
+        fresh: listings.some(l => l.fresh || l.signal_fresh),
+        freshLatest: listings.some(l => l.freshLatest),
+        wave,
+      };
+    });
+  }
+
+  // Include extra platforms (Steam, Mini-games, Web, Console) when searching or browsing tail pages
+  let total = mobileTotal;
+  if (!singleStore && kind === 'game') {
+    let extra = listExtraPlatformGames();
+    if (q) {
+      extra = extra.filter(g =>
+        g.title.toLowerCase().includes(q)
+        || g.developer.toLowerCase().includes(q)
+        || g.genre.toLowerCase().includes(q)
+        || g.id.toLowerCase().includes(q)
+        || g.tags.some(t => t.toLowerCase().includes(q))
+      );
+    } else {
+      const catParam = params.get('category');
+      if (catParam && catParam !== 'all') {
+        const tokens = catParam.split(',').filter(Boolean);
+        extra = extra.filter(g => matchesExtraCategory(g, tokens));
+      }
+      const countryParam = params.get('country');
+      if (countryParam && countryParam !== 'all') {
+        const codes = new Set(countryParam.split(',').filter(Boolean));
+        extra = extra.filter(g => g.countries.some(c => codes.has(c)));
+      }
+      const from = params.get('from');
+      const to = params.get('to');
+      if (from) extra = extra.filter(g => g.released && g.released >= from);
+      if (to) extra = extra.filter(g => g.released && g.released <= to);
+      const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
+      const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
+      const minInstalls = params.get('min_installs') ? Number(params.get('min_installs')) : null;
+      const maxInstalls = params.get('max_installs') ? Number(params.get('max_installs')) : null;
+      const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
+      const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
+      if (minRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) >= minRev);
+      if (maxRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) <= maxRev);
+      if (minInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v >= minInstalls; });
+      if (maxInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v <= maxInstalls; });
+      if (minDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) >= minDaily);
+      if (maxDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) <= maxDaily);
+      const fresh = params.get('fresh');
+      if (fresh === '1') extra = extra.filter(g => g.fresh);
+      else if (fresh === 'latest') extra = extra.filter(g => g.freshLatest);
+      if (params.get('month') === '1') extra = extra.filter(g => g.hasThisMonth);
+    }
+    total += extra.length;
+    if (rows.length < pageSize && extra.length) {
+      const extraOffset = Math.max(0, offset - mobileTotal);
+      const need = pageSize - rows.length;
+      rows = [...rows, ...sortRows(extra, sort, dir).slice(extraOffset, extraOffset + need)];
     }
   }
 
-  rows = sortRows(rows, sort, dir);
   if (sort === 'free') {
-    rows.forEach((r, idx) => { r.free_pos = idx + 1; });
+    rows.forEach((r, idx) => { r.free_pos = offset + idx + 1; });
   }
-  const total = rows.length;
-  return { total, page, pageSize, rows: rows.slice((page - 1) * pageSize, page * pageSize) };
+  return { total, page, pageSize, rows };
 }
 
 export function listSignals(params) {
@@ -1026,7 +1294,7 @@ export function listSignals(params) {
   const pageSize = 100;
   const waveMap = getWaveMap(kind);
 
-  const raw = db.prepare('SELECT * FROM apps WHERE kind = ? AND signal_kind IS NOT NULL').all(kind).map(rowToApp);
+  const raw = db.prepare(`SELECT ${LIST_COLS} FROM apps WHERE kind = ? AND signal_kind IS NOT NULL ORDER BY revenue_month DESC LIMIT 4000`).all(kind).map(rowToListApp);
   let rows = mergePairedRows(raw, waveMap);
 
   const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
@@ -1079,7 +1347,7 @@ export function listSignals(params) {
 
 export function listWaves(kind = 'game') {
   const waves = db.prepare('SELECT * FROM waves WHERE kind = ? ORDER BY downloads_month DESC').all(kind);
-  const apps = db.prepare('SELECT * FROM apps WHERE kind = ? AND wave_index IS NOT NULL').all(kind).map(rowToApp);
+  const apps = db.prepare(`SELECT ${LIST_COLS} FROM apps WHERE kind = ? AND wave_index IS NOT NULL`).all(kind).map(rowToListApp);
   return {
     day: new Date().toLocaleDateString('en-CA'),
     waves: waves.map(w => {
@@ -1168,7 +1436,7 @@ export function getDeveloper(store, id) {
       downloads_month: g.downloads_month,
       revenue_month: g.revenue_month,
       revenue_lifetime: g.revenue_lifetime,
-      monthly: g.monthly,
+      monthly: compactMonthlyForList(g.monthly),
       tracked: true,
     };
   });

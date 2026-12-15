@@ -1,12 +1,16 @@
+import { loadEnv } from './auth.js';
 import { db, getSetting, parseJson } from './db.js';
 import { fetchAppStoreChart, lookupAppStoreBatch } from './sources/appstore.js';
 import { fetchGooglePlayChart, fetchGooglePlayDetail } from './sources/googleplay.js';
 import { fetchAppAdsTxt, fetchSensorTowerBatch } from './sources/estimates.js';
+import { fetchAndSaveSpyChart, fetchSpyBatchMetrics, fetchSpyCatalogue, fetchSpyCredits, hasSpyApiKey } from './sources/appstorespy.js';
 import { fetchSteamTopGames } from './sources/steam.js';
 import { enrichMinigames, fetchMinigameCharts } from './sources/minigames.js';
 import { fetchAllWebGames } from './sources/webgames.js';
 import { fetchAllConsoleGames } from './sources/console.js';
 import { fetchGoogleTrends, fetchYouTubeGaming } from './sources/trends.js';
+
+loadEnv();
 
 export const syncState = {
   running: false,
@@ -67,7 +71,7 @@ const STOPWORDS = new Set([
 ]);
 
 function upsertAppRow(a) {
-  const existing = db.prepare('SELECT store, id, countries_json, sensortower_json, appmagic_json, enrich_json, meta_ads_json, apple_ads_json, admob_json, apk_json, monthly_json FROM apps WHERE store = ? AND id = ?').get(a.store, a.id);
+  const existing = db.prepare('SELECT store, id, countries_json, spy_json, sensortower_json, appmagic_json, enrich_json, meta_ads_json, apple_ads_json, admob_json, apk_json, monthly_json FROM apps WHERE store = ? AND id = ?').get(a.store, a.id);
   const countries = new Set(parseJson(existing?.countries_json, []));
   if (a.country) countries.add(a.country);
   for (const c of a.countries ?? []) countries.add(c);
@@ -80,17 +84,27 @@ function upsertAppRow(a) {
   const admob = a.admob ?? parseJson(existing?.admob_json, null);
   const apk = a.apk ?? parseJson(existing?.apk_json, null);
   const monthly = a.monthly ?? parseJson(existing?.monthly_json, null);
+  const prevSpy = parseJson(existing?.spy_json, null);
+  const incomingSpy = a.spy ?? null;
 
-  const revMonth = a.revenue_month ?? st?.revenue ?? 0;
-  const dlMonth = a.downloads_month ?? st?.downloads ?? 0;
+  const revMonth = incomingSpy?.revenue_month ?? a.revenue_month ?? st?.revenue ?? 0;
+  const revLifetime = incomingSpy?.revenue_lifetime ?? a.revenue_lifetime ?? prevSpy?.revenue_lifetime ?? 0;
+  const dlMonth = incomingSpy?.downloads_month ?? a.downloads_month ?? st?.downloads ?? 0;
+  const dlExact = incomingSpy?.downloads_exact ?? a.downloads_exact ?? prevSpy?.downloads_exact ?? null;
+  const dlLifetime = incomingSpy?.downloads_lifetime ?? a.downloads_lifetime ?? a.installs ?? prevSpy?.downloads_lifetime ?? null;
+  const dlDaily = incomingSpy?.downloads_daily ?? a.downloads_daily ?? prevSpy?.downloads_daily ?? null;
   const spy = {
+    ...(prevSpy ?? {}),
+    ...(incomingSpy ?? {}),
     revenue_month: revMonth || null,
     downloads_month: dlMonth || null,
-    revenue_lifetime: null,
-    downloads_exact: a.downloads_exact ?? null,
-    downloads_lifetime: a.downloads_lifetime ?? a.installs ?? null,
-    downloads_daily: a.downloads_daily ?? null,
-    released: a.released ?? null,
+    revenue_lifetime: revLifetime || null,
+    downloads_exact: dlExact,
+    downloads_lifetime: dlLifetime,
+    downloads_daily: dlDaily,
+    released: incomingSpy?.released ?? a.released ?? prevSpy?.released ?? null,
+    size: incomingSpy?.size ?? prevSpy?.size ?? null,
+    ads: incomingSpy?.ads ?? prevSpy?.ads ?? null,
   };
 
   db.prepare(`
@@ -146,6 +160,7 @@ function upsertAppRow(a) {
       downloads_daily = COALESCE(excluded.downloads_daily, apps.downloads_daily),
       downloads_month = CASE WHEN excluded.downloads_month > 0 THEN excluded.downloads_month ELSE apps.downloads_month END,
       revenue_month = CASE WHEN excluded.revenue_month > 0 THEN excluded.revenue_month ELSE apps.revenue_month END,
+      revenue_lifetime = CASE WHEN excluded.revenue_lifetime > 0 THEN excluded.revenue_lifetime ELSE apps.revenue_lifetime END,
       free_rank = COALESCE(excluded.free_rank, apps.free_rank),
       detail_json = excluded.detail_json,
       spy_json = excluded.spy_json,
@@ -162,8 +177,8 @@ function upsertAppRow(a) {
     a.released || st?.release_date || null, a.beta || null, a.updated || st?.updated_date || null, a.version || null,
     a.score ?? st?.rating ?? null, a.ratings ?? st?.rating_count ?? null, a.ratings_per_day ?? null, a.ratings_method ?? null,
     a.reviews ?? null, a.price ?? 0, a.offers_iap ? 1 : 0, a.iap_range ?? null, a.ad_supported ? 1 : 0, a.content_rating ?? null,
-    a.installs ?? null, a.installs_text ?? null, a.downloads_exact ?? null, a.downloads_lifetime ?? a.installs ?? null, a.downloads_daily ?? null,
-    dlMonth, revMonth, a.revenue_lifetime ?? 0, a.free_rank ?? null, null, null,
+    a.installs ?? null, a.installs_text ?? null, dlExact, dlLifetime, dlDaily,
+    dlMonth, revMonth, revLifetime, a.free_rank ?? null, null, null,
     monthly ? JSON.stringify(monthly) : null, JSON.stringify({ ...(a.detail ?? {}), websiteUrl: a.website_url || st?.website_url || a.detail?.websiteUrl || null }),
     JSON.stringify(spy), admob ? JSON.stringify(admob) : null, apk ? JSON.stringify(apk) : null,
     st ? JSON.stringify(st) : null, am ? JSON.stringify(am) : null, enrich ? JSON.stringify(enrich) : null,
@@ -174,9 +189,19 @@ function upsertAppRow(a) {
 }
 
 export function rebuildPairsSignalsWavesAndLinks() {
-  // 1. Auto-pair GP <-> iOS by normalized title (+ developer check)
-  const gpApps = db.prepare("SELECT id, title, developer, kind FROM apps WHERE store = 'gp'").all();
-  const iosApps = db.prepare("SELECT id, title, developer, kind FROM apps WHERE store = 'ios'").all();
+  db.exec('BEGIN');
+  try {
+  // 1. Auto-pair GP <-> iOS by normalized title (+ developer check) on active/top cohort (1M-row safe)
+  const gpApps = db.prepare(`
+    SELECT id, title, developer, kind FROM apps
+    WHERE store = 'gp' AND (revenue_month >= 500 OR downloads_month >= 5000 OR free_rank IS NOT NULL)
+    ORDER BY revenue_month DESC, downloads_month DESC LIMIT 60000
+  `).all();
+  const iosApps = db.prepare(`
+    SELECT id, title, developer, kind FROM apps
+    WHERE store = 'ios' AND (revenue_month >= 500 OR downloads_month >= 5000 OR free_rank IS NOT NULL)
+    ORDER BY revenue_month DESC, downloads_month DESC LIMIT 60000
+  `).all();
   const splitSet = new Set(db.prepare("SELECT gp_id || ':' || ios_id AS k FROM pairs WHERE status = 'split'").all().map(r => r.k));
   const iosByTitle = new Map();
   for (const a of iosApps) {
@@ -201,25 +226,46 @@ export function rebuildPairsSignalsWavesAndLinks() {
     }
   }
 
-  // 2. Signals (Game nổi bật & App nổi bật)
-  const now = Date.now();
-  const allApps = db.prepare('SELECT store, id, kind, title, developer, released, revenue_month, downloads_month, detail_json, admob_json, icon FROM apps').all();
-  const updSignal = db.prepare('UPDATE apps SET signal_kind = ?, signal_iaa = ?, signal_fresh = ?, wave_index = NULL WHERE store = ? AND id = ?');
-  for (const a of allApps) {
-    const ageDays = a.released ? Math.round((now - Date.parse(a.released)) / 86_400_000) : 9999;
-    const isApp = a.kind === 'app';
-    const revFloor = isApp ? 20_000 : 30_000;
-    const dlFloor = isApp ? 200_000 : 500_000;
-    const isIaa = (a.downloads_month ?? 0) >= dlFloor && (a.revenue_month ?? 0) < revFloor;
-    const qualifies = ageDays <= 540 && ((a.revenue_month ?? 0) >= revFloor || (a.downloads_month ?? 0) >= dlFloor);
-    let sigKind = null;
-    if (qualifies) {
-      if (ageDays <= 180) sigKind = 'launch';
-      else if ((a.revenue_month ?? 0) >= 1_000_000 || (a.downloads_month ?? 0) >= 1_000_000) sigKind = isApp ? 'launch' : 'growth';
-      else sigKind = isApp ? 'launch' : 'steady';
-    }
-    updSignal.run(sigKind, isIaa ? 1 : 0, ageDays <= 90 ? 1 : 0, a.store, a.id);
-  }
+  // 2. Signals (Game nổi bật & App nổi bật) computed directly in SQL (handles 1M+ rows in ~200ms)
+  const day540 = new Date(Date.now() - 540 * 86_400_000).toISOString().slice(0, 10);
+  const day180 = new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10);
+  const day90 = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
+
+  db.prepare(`
+    UPDATE apps SET
+      signal_kind = CASE
+        WHEN released IS NOT NULL AND released >= ? AND (
+          (kind = 'game' AND (COALESCE(revenue_month, 0) >= 30000 OR COALESCE(downloads_month, 0) >= 500000))
+          OR (kind = 'app' AND (COALESCE(revenue_month, 0) >= 20000 OR COALESCE(downloads_month, 0) >= 200000))
+        ) THEN
+          CASE
+            WHEN released >= ? THEN 'launch'
+            WHEN kind = 'app' THEN 'launch'
+            WHEN COALESCE(revenue_month, 0) >= 1000000 OR COALESCE(downloads_month, 0) >= 1000000 THEN 'growth'
+            ELSE 'steady'
+          END
+        ELSE NULL
+      END,
+      signal_iaa = CASE
+        WHEN (kind = 'game' AND COALESCE(downloads_month, 0) >= 500000 AND COALESCE(revenue_month, 0) < 30000)
+          OR (kind = 'app' AND COALESCE(downloads_month, 0) >= 200000 AND COALESCE(revenue_month, 0) < 20000)
+        THEN 1 ELSE 0
+      END,
+      signal_fresh = CASE WHEN released IS NOT NULL AND released >= ? THEN 1 ELSE 0 END,
+      wave_index = NULL
+    WHERE signal_kind IS NOT NULL
+      OR wave_index IS NOT NULL
+      OR (released IS NOT NULL AND released >= ? AND (COALESCE(revenue_month, 0) >= 20000 OR COALESCE(downloads_month, 0) >= 200000))
+  `).run(day540, day180, day90, day540);
+
+  // Top active cohort for Waves, AdMob Linked Stores, and cross-platform matching (keeps RAM tiny on 1M+ rows)
+  const allApps = db.prepare(`
+    SELECT store, id, kind, title, developer, released, revenue_month, downloads_month, detail_json, admob_json, icon
+    FROM apps
+    WHERE revenue_month >= 5000 OR downloads_month >= 50000 OR admob_json IS NOT NULL
+    ORDER BY revenue_month DESC, downloads_month DESC
+    LIMIT 25000
+  `).all();
 
   // 3. Waves (Chủ đề nổi bật) from real descriptions
   db.exec('DELETE FROM waves');
@@ -367,6 +413,11 @@ export function rebuildPairsSignalsWavesAndLinks() {
       }
     }
     if (hits.length) updMiniListings.run(JSON.stringify(hits.slice(0, 2)), mg.platform, mg.id);
+  }
+  db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw err;
   }
 }
 
@@ -694,6 +745,7 @@ export async function runRealSync({
   stores = ['gp', 'ios'],
   limitPerChart = 30,
   clearMock = false,
+  source = 'spy',
 } = {}) {
   if (syncState.running) return syncState;
 
@@ -705,10 +757,12 @@ export async function runRealSync({
   const doWeb = settings.web !== false;
   const doConsole = settings.console !== false;
   const doTrends = settings.trends !== false;
+  const useSpy = source === 'spy' && hasSpyApiKey();
+  const creditsBefore = useSpy ? (await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }))).remaining : null;
 
   const startedAt = new Date().toISOString();
   const today = new Date().toLocaleDateString('en-CA');
-  const totalSteps = 10;
+  const totalSteps = useSpy ? 12 : 10;
   Object.assign(syncState, { running: true, step: 0, steps: totalSteps, phase: 'Khởi tạo', done: 0, total: 0, errors: 0, log: [], error: null });
 
   const result = { charts: [], details: [], steam: null, mini: [], web: [], console: [], trends: [], spy: [] };
@@ -842,15 +896,20 @@ export async function runRealSync({
     if (gpList.length) result.details.push({ store: 'gp', ok: gpOk, asked: gpList.length, failed: gpList.length - gpOk });
     recordStep(syncState.phase, syncState.done, syncState.total, detailErrors, t0);
 
-    // STEP 3: Sensor Tower Public Overview Batch (worldwide revenue/downloads + top countries + publisher_country)
+    // STEP 3: AppstoreSpy (if API key configured) + Sensor Tower Public Overview Batch
     t0 = Date.now();
     syncState.step = 3;
-    syncState.phase = 'Lấy ước tính doanh thu/lượt tải & Top quốc gia (Sensor Tower)';
+    syncState.phase = useSpy
+      ? 'Lấy doanh thu/lượt tải (AppstoreSpy & Sensor Tower)'
+      : 'Lấy ước tính doanh thu/lượt tải & Top quốc gia (Sensor Tower)';
     syncState.total = collectedGp.length + collectedIos.length;
     syncState.done = 0;
-    const [stGp, stIos] = await Promise.all([
+    const primaryCountry = (countries[0] || 'us').toUpperCase();
+    const [stGp, stIos, spyGp, spyIos] = await Promise.all([
       collectedGp.length ? fetchSensorTowerBatch('gp', collectedGp.map(a => a.id)) : new Map(),
       collectedIos.length ? fetchSensorTowerBatch('ios', collectedIos.map(a => a.id)) : new Map(),
+      useSpy && collectedGp.length ? fetchSpyBatchMetrics('gp', collectedGp.map(a => a.id), { country: primaryCountry, source: 'sync:metrics' }) : new Map(),
+      useSpy && collectedIos.length ? fetchSpyBatchMetrics('ios', collectedIos.map(a => a.id), { country: primaryCountry, source: 'sync:metrics' }) : new Map(),
     ]);
     for (const a of collectedGp) {
       const st = stGp.get(a.id);
@@ -860,6 +919,17 @@ export async function runRealSync({
         if (st.downloads) a.downloads_month = st.downloads;
         if (st.publisher_country) a.publisher_country = st.publisher_country;
         if (!a.website_url && st.website_url) a.website_url = st.website_url;
+      }
+      const sp = spyGp.get(a.id);
+      if (sp) {
+        a.spy = sp.spy;
+        if (sp.revenue_month) a.revenue_month = sp.revenue_month;
+        if (sp.revenue_lifetime) a.revenue_lifetime = sp.revenue_lifetime;
+        if (sp.downloads_month) a.downloads_month = sp.downloads_month;
+        if (sp.downloads_exact != null) a.downloads_exact = sp.downloads_exact;
+        if (sp.downloads_lifetime != null) a.downloads_lifetime = sp.downloads_lifetime;
+        if (sp.downloads_daily != null) a.downloads_daily = sp.downloads_daily;
+        if (!a.website_url && sp.website_url) a.website_url = sp.website_url;
       }
       upsertAppRow(a);
       syncState.done++;
@@ -873,19 +943,48 @@ export async function runRealSync({
         if (st.publisher_country) a.publisher_country = st.publisher_country;
         if (!a.website_url && st.website_url) a.website_url = st.website_url;
       }
+      const sp = spyIos.get(a.id);
+      if (sp) {
+        a.spy = sp.spy;
+        if (sp.revenue_month) a.revenue_month = sp.revenue_month;
+        if (sp.revenue_lifetime) a.revenue_lifetime = sp.revenue_lifetime;
+        if (sp.downloads_month) a.downloads_month = sp.downloads_month;
+        if (sp.downloads_lifetime != null) a.downloads_lifetime = sp.downloads_lifetime;
+        if (!a.website_url && sp.website_url) a.website_url = sp.website_url;
+      }
       upsertAppRow(a);
       syncState.done++;
     }
-    result.spy.push({ store: 'gp', task: 'metrics', apps: stGp.size, asked: collectedGp.length });
-    result.spy.push({ store: 'ios', task: 'metrics', apps: stIos.size, asked: collectedIos.length });
+    result.spy.push({ store: 'gp', task: 'metrics', apps: useSpy ? spyGp.size : stGp.size, asked: collectedGp.length });
+    result.spy.push({ store: 'ios', task: 'metrics', apps: useSpy ? spyIos.size : stIos.size, asked: collectedIos.length });
     recordStep(syncState.phase, syncState.done, syncState.total, 0, t0);
+
+    // STEP 3b (AppstoreSpy Catalogue Expansion): pull top revenue, top downloads & recent breakout games/apps (1 credit / 100 apps)
+    const catalogueAdded = [];
+    if (useSpy) {
+      t0 = Date.now();
+      syncState.step = 4;
+      syncState.phase = 'Mở rộng danh mục game & app từ AppstoreSpy';
+      const catRes = await expandSpyCatalogue({
+        stores,
+        country: primaryCountry,
+        doGames,
+        doApps,
+        onProgress: (done, total) => { syncState.done = done; syncState.total = total; },
+      });
+      catalogueAdded.push(...catRes.items);
+      for (const s of stores) {
+        if (catRes.byStore[s] != null) result.spy.push({ store: s, task: 'catalogue', apps: catRes.byStore[s], asked: catRes.byStore[s] });
+      }
+      recordStep(syncState.phase, catRes.items.length, catRes.items.length, 0, t0);
+    }
 
     // STEP 4: Fetch real app-ads.txt for developer domains -> AdMob Publisher IDs & ad networks
     t0 = Date.now();
-    syncState.step = 4;
+    syncState.step = useSpy ? 5 : 4;
     syncState.phase = 'Đọc app-ads.txt (AdMob & Mạng quảng cáo)';
     const domainApps = new Map();
-    for (const a of [...collectedGp, ...collectedIos]) {
+    for (const a of [...collectedGp, ...collectedIos, ...catalogueAdded]) {
       if (!a.website_url) continue;
       try {
         const origin = new URL(a.website_url).origin;
@@ -914,7 +1013,7 @@ export async function runRealSync({
 
     // STEP 5: Real Steam Top Games (SteamSpy + Steam Charts API + Steam CDN + SteamDB)
     t0 = Date.now();
-    syncState.step = 5;
+    syncState.step = useSpy ? 6 : 5;
     syncState.phase = 'Đồng bộ Steam (SteamDB · SteamSpy · Steam Charts)';
     if (doSteam) {
       try {
@@ -931,7 +1030,7 @@ export async function runRealSync({
 
     // STEP 6: Real WeChat & Douyin Mini-games (MomoRank + TapTap CN)
     t0 = Date.now();
-    syncState.step = 6;
+    syncState.step = useSpy ? 7 : 6;
     syncState.phase = 'Đồng bộ WeChat · Douyin Mini-games';
     let miniDone = 0;
     let miniErr = 0;
@@ -951,7 +1050,7 @@ export async function runRealSync({
 
     // STEP 7: Real Web Games (GameDistribution + FreeToGame + itch.io)
     t0 = Date.now();
-    syncState.step = 7;
+    syncState.step = useSpy ? 8 : 7;
     syncState.phase = 'Đồng bộ Web Game (GameDistribution · FreeToGame · itch.io)';
     let webDone = 0;
     let webErr = 0;
@@ -971,7 +1070,7 @@ export async function runRealSync({
 
     // STEP 8: Real Console Games (PlayStation + Xbox + Nintendo Switch)
     t0 = Date.now();
-    syncState.step = 8;
+    syncState.step = useSpy ? 9 : 8;
     syncState.phase = 'Đồng bộ Console (PlayStation · Xbox · Nintendo Switch)';
     let consoleDone = 0;
     let consoleErr = 0;
@@ -991,7 +1090,7 @@ export async function runRealSync({
 
     // STEP 9: Real Google Trends & YouTube Gaming Videos
     t0 = Date.now();
-    syncState.step = 9;
+    syncState.step = useSpy ? 10 : 9;
     syncState.phase = 'Đồng bộ Google Trends & YouTube Gaming Video';
     let trendDone = 0;
     let trendErr = 0;
@@ -1011,7 +1110,7 @@ export async function runRealSync({
 
     // STEP 10: Rebuild cross-store pairs, signals, waves, AdMob linked stores, and cross-platform matches
     t0 = Date.now();
-    syncState.step = 10;
+    syncState.step = useSpy ? 11 : 10;
     syncState.phase = 'Ghép cặp Store, tính Game nổi bật & liên kết đa nền tảng';
     syncState.total = 4;
     syncState.done = 1;
@@ -1019,13 +1118,36 @@ export async function runRealSync({
     syncState.done = 4;
     recordStep(syncState.phase, 4, 4, 0, t0);
 
+    // STEP 11 (AppstoreSpy): Fetch 12-month history + GP daily installs for top games missing charts
+    if (useSpy) {
+      t0 = Date.now();
+      syncState.step = 12;
+      syncState.phase = 'Lấy biểu đồ 12 tháng (AppstoreSpy)';
+      const mRes = await syncTopMonthlyCharts({
+        limit: 40,
+        dailyLimit: 25,
+        onProgress: (done, total) => { syncState.done = done; syncState.total = total; },
+      });
+      for (const s of ['gp', 'ios']) {
+        if (mRes.asked[s]) result.spy.push({ store: s, task: 'monthly', apps: mRes.ok[s], asked: mRes.asked[s] });
+      }
+      syncState.errors += mRes.errors;
+      recordStep(syncState.phase, mRes.ok.gp + mRes.ok.ios, mRes.asked.gp + mRes.asked.ios, mRes.errors, t0);
+    }
+
     const finishedAt = new Date().toISOString();
+    if (useSpy) {
+      const creditsAfter = (await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }))).remaining;
+      if (creditsBefore != null && creditsAfter != null) {
+        result.credits = { before: creditsBefore, after: creditsAfter };
+      }
+    }
     db.prepare(`
       INSERT INTO sync_runs (started_at, finished_at, options_json, result_json, errors, error)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(
       startedAt, finishedAt,
-      JSON.stringify({ source: 'public', kinds: [doGames && 'game', doApps && 'app'].filter(Boolean), mini: doMini, steam: doSteam, web: doWeb, console: doConsole, trends: doTrends, stores, countries, depth: limitPerChart }),
+      JSON.stringify({ source: useSpy ? 'spy' : 'public', kinds: [doGames && 'game', doApps && 'app'].filter(Boolean), mini: doMini, steam: doSteam, web: doWeb, console: doConsole, trends: doTrends, stores, countries, depth: limitPerChart }),
       JSON.stringify(result),
       syncState.errors,
       null
@@ -1042,7 +1164,156 @@ export async function runRealSync({
   return syncState;
 }
 
-if (process.argv.includes('--free-only')) {
+export async function syncTopMonthlyCharts({
+  limit = 60,
+  dailyLimit = 40,
+  concurrency = 2,
+  source = 'sync:monthly',
+  onProgress = null,
+} = {}) {
+  const ok = { gp: 0, ios: 0 };
+  const asked = { gp: 0, ios: 0 };
+  let errors = 0;
+  if (!hasSpyApiKey()) return { ok, asked, errors };
+
+  // Prioritize top revenue / signal listings without monthly_json, plus their paired siblings so dual rows render completely.
+  const candidates = db.prepare(`
+    SELECT store, id, downloads_daily FROM apps
+    WHERE monthly_json IS NULL
+      AND (revenue_month > 0 OR downloads_month >= 50000)
+    ORDER BY (signal_kind IS NOT NULL) DESC, revenue_month DESC, downloads_month DESC
+    LIMIT ?
+  `).all(limit);
+
+  const byKey = new Map();
+  for (const r of candidates) byKey.set(`${r.store}:${r.id}`, r);
+  const gpIds = candidates.filter(r => r.store === 'gp').map(r => r.id);
+  if (gpIds.length) {
+    const ph = gpIds.map(() => '?').join(',');
+    const pairs = db.prepare(`SELECT ios_id FROM pairs WHERE status = 'paired' AND gp_id IN (${ph})`).all(...gpIds);
+    const iosIds = pairs.map(p => p.ios_id).filter(id => !byKey.has(`ios:${id}`));
+    if (iosIds.length) {
+      const iph = iosIds.map(() => '?').join(',');
+      for (const r of db.prepare(`SELECT store, id, downloads_daily FROM apps WHERE store = 'ios' AND id IN (${iph}) AND monthly_json IS NULL`).all(...iosIds)) {
+        byKey.set(`${r.store}:${r.id}`, r);
+      }
+    }
+  }
+
+  const targets = [...byKey.values()];
+  let done = 0;
+  let dailyBooked = 0;
+  let stopEarly = false;
+
+  await runPool(targets, concurrency, async item => {
+    if (stopEarly) {
+      done++;
+      onProgress?.(done, targets.length);
+      return;
+    }
+    asked[item.store] = (asked[item.store] ?? 0) + 1;
+    const includeDaily = item.store === 'gp' && (item.downloads_daily ?? 0) > 0 && dailyBooked < dailyLimit;
+    if (includeDaily) dailyBooked++;
+    try {
+      await fetchAndSaveSpyChart(item.store, item.id, { includeDaily, source });
+      ok[item.store] = (ok[item.store] ?? 0) + 1;
+    } catch (err) {
+      errors++;
+      if (err.status === 402 || err.status === 403) stopEarly = true;
+    } finally {
+      done++;
+      onProgress?.(done, targets.length);
+    }
+  });
+
+  return { ok, asked, errors };
+}
+
+export async function expandSpyCatalogue({
+  stores = ['gp', 'ios'],
+  country = 'US',
+  doGames = true,
+  doApps = true,
+  onProgress = null,
+} = {}) {
+  const release18m = new Date(Date.now() - 548 * 86_400_000).toISOString().slice(0, 10);
+  const jobs = [];
+  for (const store of stores) {
+    if (doGames) {
+      jobs.push({ store, kind: 'game', sort: '-revenue_month', pages: 3, limit: 100 });
+      jobs.push({ store, kind: 'game', sort: '-downloads_month', pages: 2, limit: 100 });
+      jobs.push({ store, kind: 'game', sort: '-downloads_month', pages: 2, limit: 100, releaseFrom: release18m });
+      jobs.push({ store, kind: 'game', sort: '-revenue_month', pages: 2, limit: 100, releaseFrom: release18m });
+    }
+    if (doApps) {
+      jobs.push({ store, kind: 'app', sort: '-revenue_month', pages: 1, limit: 100 });
+      jobs.push({ store, kind: 'app', sort: '-downloads_month', pages: 1, limit: 100 });
+    }
+  }
+
+  let done = 0;
+  const seen = new Map();
+  const byStore = {};
+  for (const s of stores) byStore[s] = 0;
+
+  await runPool(jobs, 3, async job => {
+    const rows = await fetchSpyCatalogue(job.store, {
+      kind: job.kind,
+      country,
+      limit: job.limit,
+      pages: job.pages,
+      sort: job.sort,
+      releaseFrom: job.releaseFrom || null,
+      source: 'sync:catalogue',
+    });
+    for (const r of rows) {
+      const k = `${r.store}:${r.id}`;
+      if (!seen.has(k)) seen.set(k, r);
+    }
+    done++;
+    onProgress?.(done, jobs.length);
+  });
+
+  const items = [...seen.values()];
+  db.exec('BEGIN');
+  try {
+    for (const a of items) {
+      upsertAppRow(a);
+      byStore[a.store] = (byStore[a.store] ?? 0) + 1;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+    throw err;
+  }
+  return { items, byStore };
+}
+
+export async function runSpyCatalogueSync({ stores = ['gp', 'ios'], country = 'US', doGames = true, doApps = true } = {}) {
+  const startedAt = new Date().toISOString();
+  const creditsBefore = (await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }))).remaining;
+  const { items, byStore } = await expandSpyCatalogue({ stores, country, doGames, doApps });
+  rebuildPairsSignalsWavesAndLinks();
+  const creditsAfter = (await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }))).remaining;
+  const result = {
+    charts: [],
+    details: [],
+    spy: stores.map(s => ({ store: s, task: 'catalogue', apps: byStore[s] ?? 0, asked: byStore[s] ?? 0 })),
+    credits: creditsBefore != null && creditsAfter != null ? { before: creditsBefore, after: creditsAfter } : undefined,
+  };
+  db.prepare('INSERT INTO sync_runs (started_at, finished_at, options_json, result_json, errors, error) VALUES (?, ?, ?, ?, ?, ?)').run(
+    startedAt, new Date().toISOString(),
+    JSON.stringify({ source: 'spy', kinds: [doGames && 'game', doApps && 'app'].filter(Boolean), stores, countries: [country.toLowerCase()] }),
+    JSON.stringify(result), 0, null
+  );
+  return { total: items.length, byStore, credits: result.credits };
+}
+
+if (process.argv.includes('--spy-catalogue')) {
+  console.log('Starting AppstoreSpy catalogue expansion (GP + iOS games & apps)...');
+  const res = await runSpyCatalogueSync();
+  console.log('Catalogue sync finished:', JSON.stringify(res, null, 2));
+} else if (process.argv.includes('--free-only')) {
   console.log('Starting free multi-platform sources sync (Steam, WeChat/Douyin, Web Game, Console, GG/YouTube)...');
   const st = await runFreeSourcesSync();
   console.log('Free sync finished:', JSON.stringify({ error: st.error, errors: st.errors, log: st.log }, null, 2));

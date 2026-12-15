@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  compactMonthlyForList,
   DATA_DIR,
   db,
   ensureShareToken,
@@ -24,6 +25,7 @@ import {
   parseJson,
   rowToApp,
   setSetting,
+  toFtsQuery,
 } from './src/db.js';
 import {
   createSession,
@@ -42,6 +44,15 @@ import { rebuildPairsSignalsWavesAndLinks, runFreeSourcesSync, runRealSync, sync
 import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './src/sources/appstore.js';
 import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
 import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
+import {
+  fetchAndSaveSpyChart,
+  fetchSpyAppById,
+  fetchSpyCredits,
+  fetchSpyDaily,
+  fetchSpyMonthly,
+  hasSpyApiKey,
+  searchSpyApps,
+} from './src/sources/appstorespy.js';
 import { fetchSteamDetail } from './src/sources/steam.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -208,7 +219,32 @@ function getTelegramState() {
   return { ready: Boolean(cfg.ready), kinds: cfg.kinds, chats };
 }
 
-async function importRealApp(store, id, country = 'us') {
+function formatMonthlyPayload(monthly) {
+  if (!monthly) {
+    return { available: hasSpyApiKey(), fetchedAt: null, months: null, daily: [] };
+  }
+  let dailyPts = [];
+  if (Array.isArray(monthly.daily)) {
+    dailyPts = monthly.daily;
+  } else if (monthly.daily?.ipd) {
+    dailyPts = monthly.daily.ipd.map((ipd, i) => ({
+      date: new Date(Date.parse(`${monthly.daily.start}T00:00:00Z`) + i * monthly.daily.step * 86_400_000).toISOString().slice(0, 10),
+      ipd,
+    }));
+  }
+  return {
+    available: true,
+    fetchedAt: monthly.fetchedAt ?? null,
+    months: Array.isArray(monthly.months) ? monthly.months : null,
+    daily: dailyPts,
+  };
+}
+
+async function importRealApp(store, id, country = 'us', { admin = null, source = 'import' } = {}) {
+  const existingRow = db.prepare('SELECT monthly_json, spy_json FROM apps WHERE store = ? AND id = ?').get(store, String(id));
+  const prevMonthly = parseJson(existingRow?.monthly_json, null);
+  const prevSpy = parseJson(existingRow?.spy_json, null);
+
   let detail;
   if (store === 'gp') {
     detail = await fetchGooglePlayDetail(id, country);
@@ -217,19 +253,54 @@ async function importRealApp(store, id, country = 'us') {
     detail = map.get(String(id));
     if (!detail) throw new Error('Không tìm thấy game trên App Store');
   }
-  const stMap = await fetchSensorTowerBatch(store, [id]);
+  const [stMap, spyData] = await Promise.all([
+    fetchSensorTowerBatch(store, [id]),
+    hasSpyApiKey()
+      ? fetchSpyAppById(store, id, { country, source, admin }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const st = stMap.get(String(id)) || null;
-  const website = detail.website_url || st?.website_url || null;
+  const website = detail.website_url || spyData?.website_url || st?.website_url || null;
   const appAds = website ? await fetchAppAdsTxt(website).catch(() => null) : null;
   const admob = appAds?.pubs?.length ? { pubs: appAds.pubs.map(p => ({ id: p, owner: detail.developer })), peers: [] } : null;
   const apk = appAds?.networks?.length ? { engine: null, networks: appAds.networks } : null;
 
-  const rev = st?.revenue ?? 0;
-  const dl = st?.downloads ?? 0;
+  let monthly = prevMonthly;
+  if (hasSpyApiKey() && !monthly?.months && (source === 'import' || source === 'refresh')) {
+    const [fetchedMonthly, fetchedDaily] = await Promise.all([
+      fetchSpyMonthly(store, id, { source, admin }).catch(() => null),
+      store === 'gp' && (spyData?.downloads_daily ?? detail.downloads_daily ?? 0) > 0
+        ? fetchSpyDaily(id, { source, admin }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    if (fetchedMonthly || fetchedDaily) {
+      monthly = {
+        ...(prevMonthly ?? {}),
+        fetchedAt: fetchedMonthly?.fetchedAt ?? fetchedDaily?.fetchedAt ?? new Date().toISOString(),
+        ...(fetchedMonthly ? { months: fetchedMonthly.months } : {}),
+        ...(fetchedDaily ? { daily: fetchedDaily.daily } : {}),
+      };
+    }
+  }
+
+  const rev = spyData?.revenue_month || st?.revenue || 0;
+  const revLifetime = spyData?.revenue_lifetime || prevSpy?.revenue_lifetime || 0;
+  const dl = spyData?.downloads_month || st?.downloads || 0;
+  const dlExact = spyData?.downloads_exact ?? detail.downloads_exact ?? prevSpy?.downloads_exact ?? null;
+  const dlLifetime = spyData?.downloads_lifetime ?? detail.downloads_lifetime ?? detail.installs ?? prevSpy?.downloads_lifetime ?? null;
+  const dlDaily = spyData?.downloads_daily ?? detail.downloads_daily ?? prevSpy?.downloads_daily ?? null;
   const spy = {
-    revenue_month: rev || null, downloads_month: dl || null, revenue_lifetime: null,
-    downloads_exact: detail.downloads_exact ?? null, downloads_lifetime: detail.downloads_lifetime ?? detail.installs ?? null,
-    downloads_daily: detail.downloads_daily ?? null, released: detail.released ?? null,
+    ...(prevSpy ?? {}),
+    ...(spyData?.spy ?? {}),
+    revenue_month: rev || null,
+    downloads_month: dl || null,
+    revenue_lifetime: revLifetime || null,
+    downloads_exact: dlExact,
+    downloads_lifetime: dlLifetime,
+    downloads_daily: dlDaily,
+    released: spyData?.released ?? detail.released ?? prevSpy?.released ?? null,
+    size: spyData?.spy?.size ?? prevSpy?.size ?? null,
+    ads: spyData?.spy?.ads ?? prevSpy?.ads ?? null,
   };
 
   db.prepare(`
@@ -239,7 +310,7 @@ async function importRealApp(store, id, country = 'us') {
       released, updated, version, score, ratings, ratings_per_day, ratings_method,
       reviews, price, offers_iap, iap_range, ad_supported, content_rating,
       installs, installs_text, downloads_exact, downloads_lifetime, downloads_daily,
-      downloads_month, revenue_month, revenue_lifetime, detail_json, spy_json,
+      downloads_month, revenue_month, revenue_lifetime, monthly_json, detail_json, spy_json,
       admob_json, apk_json, sensortower_json, countries_json, fresh, fresh_latest, has_this_month
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?,
@@ -247,17 +318,17 @@ async function importRealApp(store, id, country = 'us') {
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
-      ?, ?, 0, ?, ?,
+      ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, 1, 1, ?
     )
   `).run(
     store, String(id), detail.kind || 'game', detail.title, detail.developer || '', detail.developer_id || null, st?.publisher_country || null, detail.genre || 'Other',
-    JSON.stringify(detail.categories ?? []), detail.icon || st?.icon_url || '', detail.url || '', detail.bundle_id || String(id), country,
-    detail.released || st?.release_date || null, detail.updated || st?.updated_date || null, detail.version || null,
-    detail.score ?? st?.rating ?? null, detail.ratings ?? st?.rating_count ?? null, detail.ratings_per_day ?? null, detail.ratings_method ?? null,
-    detail.reviews ?? null, detail.price ?? 0, detail.offers_iap ? 1 : 0, detail.iap_range ?? null, detail.ad_supported ? 1 : 0, detail.content_rating ?? null,
-    detail.installs ?? null, detail.installs_text ?? null, detail.downloads_exact ?? null, detail.downloads_lifetime ?? detail.installs ?? null, detail.downloads_daily ?? null,
-    dl, rev, JSON.stringify({ ...(detail.detail ?? {}), websiteUrl: website }), JSON.stringify(spy),
+    JSON.stringify(detail.categories ?? []), detail.icon || spyData?.icon || st?.icon_url || '', detail.url || '', detail.bundle_id || String(id), country,
+    detail.released || st?.release_date || spyData?.released || null, detail.updated || st?.updated_date || spyData?.updated || null, detail.version || spyData?.version || null,
+    detail.score ?? st?.rating ?? spyData?.score ?? null, detail.ratings ?? st?.rating_count ?? spyData?.ratings ?? null, detail.ratings_per_day ?? null, detail.ratings_method ?? null,
+    detail.reviews ?? spyData?.reviews ?? null, detail.price ?? 0, detail.offers_iap ? 1 : 0, detail.iap_range ?? null, detail.ad_supported ? 1 : 0, detail.content_rating ?? null,
+    detail.installs ?? null, detail.installs_text ?? null, dlExact, dlLifetime, dlDaily,
+    dl, rev, revLifetime, monthly ? JSON.stringify(monthly) : null, JSON.stringify({ ...(detail.detail ?? {}), websiteUrl: website }), JSON.stringify(spy),
     admob ? JSON.stringify(admob) : null, apk ? JSON.stringify(apk) : null, st ? JSON.stringify(st) : null,
     JSON.stringify([country]), (rev > 0 || dl > 0) ? 1 : 0
   );
@@ -395,6 +466,40 @@ async function handleApi(req, res, urlObj, auth) {
     return sendJson(res, { token: ensureShareToken(userEmail, Boolean(renew)) });
   }
 
+  if (pathname === '/api/apps/batch-monthly' && method === 'POST') {
+    if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được lấy biểu đồ AppstoreSpy' }, 403);
+    if (!hasSpyApiKey()) return sendJson(res, { error: 'Chưa cấu hình APPSTORESPY_API_KEY trong file .env' }, 400);
+    const { items = [], includeDaily = true } = await readBody(req);
+    const list = (Array.isArray(items) ? items : [])
+      .filter(it => (it?.store === 'gp' || it?.store === 'ios') && it?.id)
+      .slice(0, 30);
+    const out = [];
+    const errors = [];
+    let idx = 0;
+    let stopEarly = false;
+    const workers = Array.from({ length: Math.min(2, list.length) }, async () => {
+      while (idx < list.length && !stopEarly) {
+        const it = list[idx++];
+        try {
+          const row = db.prepare('SELECT downloads_daily FROM apps WHERE store = ? AND id = ?').get(it.store, String(it.id));
+          if (!row) continue;
+          const withDaily = Boolean(includeDaily) && it.store === 'gp' && (row.downloads_daily ?? 0) > 0;
+          const next = await fetchAndSaveSpyChart(it.store, String(it.id), {
+            includeDaily: withDaily,
+            source: 'detail',
+            admin: userEmail,
+          });
+          out.push({ store: it.store, id: String(it.id), monthly: compactMonthlyForList(next) });
+        } catch (err) {
+          errors.push(`${it.store}:${it.id}: ${err.message}`);
+          if (err.status === 402 || err.status === 403) stopEarly = true;
+        }
+      }
+    });
+    await Promise.all(workers);
+    return sendJson(res, { rows: out, errors });
+  }
+
   // App detail & live on-demand sources
   const appMatch = pathname.match(/^\/api\/apps\/(gp|ios)\/([^/]+)(?:\/([a-z-]+))?$/);
   if (appMatch) {
@@ -403,8 +508,33 @@ async function handleApi(req, res, urlObj, auth) {
     const action = appMatch[3] || null;
 
     if (!action && method === 'GET') {
-      const detail = getAppDetail(store, id);
+      let detail = getAppDetail(store, id);
       if (!detail) return sendJson(res, { error: 'Không tìm thấy game trong database' }, 404);
+      // Lazy-load free store description & screenshots on first open for lightweight bulk-crawled rows
+      const curD = detail.app.detail ?? {};
+      if (!curD.description && !(curD.screenshots?.length)) {
+        try {
+          let live = null;
+          if (store === 'gp') live = await fetchGooglePlayDetail(id, detail.app.country || 'us');
+          else live = (await lookupAppStoreBatch([id], detail.app.country || 'us')).get(String(id)) || null;
+          if (live?.detail) {
+            const mergedDetail = { ...curD, ...live.detail, websiteUrl: live.website_url || curD.websiteUrl || null };
+            db.prepare(`
+              UPDATE apps SET
+                detail_json = ?,
+                icon = COALESCE(NULLIF(icon, ''), ?),
+                version = COALESCE(version, ?),
+                content_rating = COALESCE(content_rating, ?),
+                iap_range = COALESCE(iap_range, ?)
+              WHERE store = ? AND id = ?
+            `).run(
+              JSON.stringify(mergedDetail), live.icon || '', live.version || null,
+              live.content_rating || null, live.iap_range || null, store, id
+            );
+            detail = getAppDetail(store, id);
+          }
+        } catch { /* keep existing lightweight metadata */ }
+      }
       return sendJson(res, detail);
     }
 
@@ -420,7 +550,10 @@ async function handleApi(req, res, urlObj, auth) {
       if (store === 'gp') {
         try {
           const live = await fetchGooglePlayDetail(id, app.country || 'us');
-          const trackedIds = new Set(db.prepare("SELECT id FROM apps WHERE store = 'gp'").all().map(r => r.id));
+          const simIds = (live.similar ?? []).map(s => s.id).filter(Boolean);
+          const trackedIds = simIds.length
+            ? new Set(db.prepare(`SELECT id FROM apps WHERE store = 'gp' AND id IN (${simIds.map(() => '?').join(',')})`).all(...simIds).map(r => r.id))
+            : new Set();
           similar = (live.similar ?? []).map(s => ({ ...s, tracked: trackedIds.has(s.id) }));
         } catch { /* fallback */ }
       } else if (app.developer_id) {
@@ -467,13 +600,41 @@ async function handleApi(req, res, urlObj, auth) {
     }
 
     if (action === 'meta-ads') return sendJson(res, app.metaAds ?? { found: false });
-    if (action === 'spy-monthly' || action === 'spy-daily') {
-      const monthly = app.monthly;
-      if (!monthly) return sendJson(res, { available: false });
-      const dailyPts = monthly.daily?.ipd ? monthly.daily.ipd.map((ipd, i) => ({
-        date: new Date(Date.parse(`${monthly.daily.start}T00:00:00Z`) + i * monthly.daily.step * 86_400_000).toISOString().slice(0, 10), ipd,
-      })) : [];
-      return sendJson(res, { available: true, fetchedAt: monthly.fetchedAt, months: monthly.months ?? [], daily: dailyPts });
+    if (action === 'spy-monthly' || action === 'spy-daily' || action === 'spy-chart') {
+      if (method === 'GET') {
+        return sendJson(res, formatMonthlyPayload(app.monthly));
+      }
+      if (method === 'POST') {
+        if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được lấy biểu đồ AppstoreSpy' }, 403);
+        if (!hasSpyApiKey()) return sendJson(res, { error: 'Chưa cấu hình APPSTORESPY_API_KEY trong file .env' }, 400);
+        try {
+          const body = await readBody(req).catch(() => ({}));
+          const force = Boolean(body?.force);
+          let next;
+          if (action === 'spy-chart') {
+            next = await fetchAndSaveSpyChart(store, id, {
+              includeDaily: (app.downloads_daily ?? app.spy?.downloads_daily ?? 0) > 0,
+              force,
+              source: 'detail',
+              admin: userEmail,
+            });
+          } else if (action === 'spy-daily') {
+            if (store !== 'gp') return sendJson(res, { error: 'Lượt tải ngày chỉ hỗ trợ Google Play' }, 400);
+            const prev = app.monthly ?? {};
+            const resDaily = await fetchSpyDaily(id, { source: 'detail', admin: userEmail });
+            next = { ...prev, fetchedAt: resDaily.fetchedAt, daily: resDaily.daily };
+            db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, id);
+          } else {
+            const prev = app.monthly ?? {};
+            const resMonthly = await fetchSpyMonthly(store, id, { source: 'detail', admin: userEmail });
+            next = { ...prev, fetchedAt: resMonthly.fetchedAt, months: resMonthly.months };
+            db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, id);
+          }
+          return sendJson(res, formatMonthlyPayload(next));
+        } catch (err) {
+          return sendJson(res, { error: err.message }, err.status || 502);
+        }
+      }
     }
 
     if (action === 'developer') {
@@ -492,7 +653,7 @@ async function handleApi(req, res, urlObj, auth) {
 
     if (action === 'refresh' && method === 'POST') {
       if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép làm mới dữ liệu' }, 403);
-      try { await importRealApp(store, id, app.country || 'us'); return sendJson(res, { ok: true, errors: [] }); }
+      try { await importRealApp(store, id, app.country || 'us', { admin: userEmail, source: 'refresh' }); return sendJson(res, { ok: true, errors: [] }); }
       catch (err) { return sendJson(res, { ok: false, errors: [err.message] }); }
     }
 
@@ -510,33 +671,69 @@ async function handleApi(req, res, urlObj, auth) {
     const idMatch = rawQ.match(/[?&]id=([\w.]+)/) ?? rawQ.match(/\/id(\d+)/);
     const q = idMatch ? idMatch[1] : rawQ;
     const ql = q.toLowerCase();
-    const rows = db.prepare('SELECT * FROM apps').all().map(rowToApp)
-      .filter(a => a.title.toLowerCase().includes(ql) || a.id.toLowerCase().includes(ql) || a.developer.toLowerCase().includes(ql))
-      .slice(0, 40)
-      .map(a => ({ store: a.store, id: a.id, title: a.title, developer: a.developer, icon: a.icon, released: a.released, revenue_month: a.revenue_month, downloads_month: a.downloads_month, exact: a.id.toLowerCase() === ql }));
-    return sendJson(res, { q, rows });
+    const exactRows = db.prepare(`
+      SELECT store, id, title, developer, icon, released, revenue_month, downloads_month
+      FROM apps WHERE id = ? LIMIT 4
+    `).all(q);
+    const fts = toFtsQuery(q);
+    const ftsRows = fts
+      ? db.prepare(`
+          SELECT a.store, a.id, a.title, a.developer, a.icon, a.released, a.revenue_month, a.downloads_month
+          FROM apps_fts f
+          JOIN apps a ON a.rowid = f.rowid
+          WHERE apps_fts MATCH ?
+          ORDER BY a.revenue_month DESC, a.downloads_month DESC
+          LIMIT 40
+        `).all(fts)
+      : [];
+    const seen = new Set();
+    const merged = [];
+    for (const a of [...exactRows, ...ftsRows]) {
+      const k = `${a.store}:${a.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      merged.push({
+        store: a.store, id: a.id, title: a.title, developer: a.developer, icon: a.icon,
+        released: a.released, revenue_month: a.revenue_month, downloads_month: a.downloads_month,
+        exact: a.id.toLowerCase() === ql,
+      });
+      if (merged.length >= 40) break;
+    }
+    return sendJson(res, { q, rows: merged });
   }
   if (pathname === '/api/orb-find' && method === 'GET') return sendJson(res, { rows: [] });
   if (pathname === '/api/discover' && method === 'POST') {
     if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được tìm kiếm mở rộng' }, 403);
-    const { name, ids, store } = await readBody(req);
+    const { name, ids, store, limit } = await readBody(req);
     const term = String(name || ids?.[0] || '').trim();
     if (!term) return sendJson(res, { rows: [] });
-    const tracked = new Set(db.prepare('SELECT id FROM apps WHERE store = ?').all(store).map(r => r.id));
     let found = [];
-    if (store === 'ios') {
-      found = /^\d{6,}$/.test(term) ? [...(await lookupAppStoreBatch([term])).values()] : await searchAppStore(term, 'us', 15);
-    } else {
-      if (/^[a-z][\w.]*\.[\w.]+$/i.test(term)) { try { found = [await fetchGooglePlayDetail(term, 'us')]; } catch { found = []; } }
-      else found = await searchGooglePlay(term, 'us');
+    if (hasSpyApiKey()) {
+      try {
+        found = await searchSpyApps(store, { name, ids, limit: limit || 30, admin: userEmail });
+      } catch {
+        found = [];
+      }
     }
+    if (!found.length) {
+      if (store === 'ios') {
+        found = /^\d{6,}$/.test(term) ? [...(await lookupAppStoreBatch([term])).values()] : await searchAppStore(term, 'us', 15);
+      } else {
+        if (/^[a-z][\w.]*\.[\w.]+$/i.test(term)) { try { found = [await fetchGooglePlayDetail(term, 'us')]; } catch { found = []; } }
+        else found = await searchGooglePlay(term, 'us');
+      }
+    }
+    const foundIds = found.map(r => String(r.id)).filter(Boolean);
+    const tracked = foundIds.length
+      ? new Set(db.prepare(`SELECT id FROM apps WHERE store = ? AND id IN (${foundIds.map(() => '?').join(',')})`).all(store, ...foundIds).map(r => r.id))
+      : new Set();
     return sendJson(res, { rows: found.map(r => ({ id: r.id, title: r.title, developer: r.developer, icon: r.icon, released: r.released || null, revenue_month: r.revenue_month || 0, downloads_month: r.downloads_month || 0, tracked: tracked.has(r.id) })) });
   }
   if ((pathname === '/api/discover/import' || pathname === '/api/track') && method === 'POST') {
     if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được thêm game' }, 403);
     const { store, id, country } = await readBody(req);
     try {
-      const detail = await importRealApp(store, id, country || 'us');
+      const detail = await importRealApp(store, id, country || 'us', { admin: userEmail, source: 'import' });
       return sendJson(res, { ok: true, detailError: null, game: { ...detail.app, tracked: true } });
     } catch (err) {
       return sendJson(res, { ok: false, detailError: err.message, error: err.message }, pathname === '/api/track' ? 500 : 200);
@@ -670,6 +867,7 @@ async function handleApi(req, res, urlObj, auth) {
         countries: Array.isArray(body.countries) && body.countries.length ? body.countries : ['us'],
         stores: Array.isArray(body.stores) && body.stores.length ? body.stores : ['gp', 'ios'],
         limitPerChart: 35,
+        source: body.source === 'orb' ? 'orb' : 'spy',
       }).catch(err => console.error('Real sync error:', err));
     }
     return sendJson(res, syncState);
@@ -682,7 +880,10 @@ async function handleApi(req, res, urlObj, auth) {
     return sendJson(res, { runs });
   }
 
-  if (pathname === '/api/spy/credits' && method === 'GET') return sendJson(res, getSetting('credits', { remaining: 0 }));
+  if (pathname === '/api/spy/credits' && method === 'GET') {
+    const data = await fetchSpyCredits({ fresh: searchParams.get('fresh') === '1' });
+    return sendJson(res, data);
+  }
   if (pathname === '/api/spy/credits/log' && method === 'GET') return sendJson(res, { rows: db.prepare('SELECT * FROM credit_log ORDER BY id DESC LIMIT 100').all() });
   if (pathname === '/api/visitors' && method === 'GET') {
     const activeMinutes = 5;
@@ -795,6 +996,7 @@ function getLanIps() {
 
 server.listen(PORT, HOST, () => {
   console.log(`AppPulse running locally at: http://127.0.0.1:${PORT}/ (Owner mode)`);
+  console.log(`AppstoreSpy API: ${hasSpyApiKey() ? 'ACTIVE (APPSTORESPY_API_KEY loaded)' : 'OFF (chưa điền APPSTORESPY_API_KEY trong .env)'}`);
   for (const ip of getLanIps()) {
     console.log(`AppPulse LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }

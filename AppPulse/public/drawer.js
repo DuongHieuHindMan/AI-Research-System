@@ -13,6 +13,8 @@ let getMeta = () => null;
 let onDeleted = () => {};
 // Puts a game's Sensor Tower figures just fetched into the list on screen: they fill the list's 0s (listApps).
 let onSensorTower = () => {};
+// Puts a game's 12-month chart just fetched into the list on screen so the sparkline appears without reloading.
+let onMonthly = () => {};
 let current = null;
 // The mini game the game on screen was opened from ({ href, label }), for the back button.
 let miniBack = null;
@@ -26,10 +28,11 @@ const appKey = a => `${a.store}:${a.id}`;
 const appBase = (store, id) => `/api/apps/${store}/${encodeURIComponent(id)}`;
 const panelEl = key => body.querySelector(`[data-app="${CSS.escape(key)}"]`);
 
-export function initDrawer(metaGetter, deletedCallback, sensorTowerCallback) {
+export function initDrawer(metaGetter, deletedCallback, sensorTowerCallback, monthlyCallback) {
   getMeta = metaGetter;
   onDeleted = deletedCallback;
   onSensorTower = sensorTowerCallback;
+  onMonthly = monthlyCallback ?? (() => {});
   $('#drawerClose').addEventListener('click', () => dialog.close());
   // A click on the dialog element itself is a click on the backdrop.
   dialog.addEventListener('click', e => {
@@ -92,8 +95,10 @@ async function runAction(entry, action, btn) {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
     });
     if (current !== key) return;
-    if (action.startsWith('spy-')) renderSpyMonthly(entry, data);
-    else renderEnrich(entry, data);
+    if (action.startsWith('spy-')) {
+      renderSpyMonthly(entry, data);
+      onMonthly(entry.app, data);
+    } else renderEnrich(entry, data);
   } catch (err) {
     if (current !== key) return;
     toast(err.message);
@@ -461,12 +466,46 @@ function loadPanelExtras(entry, key) {
       if (current === key && !cached) draw(entry, data);
     });
   }
-  // Only reads what the sync or an earlier click already bought; buying is left to the button.
+  // Reads cached 12-month history; if missing and admin has an API key, automatically fetches and caches it.
   if (panelEl(appKey(entry.app))?.querySelector('.spy-monthly')) {
-    api(`${base}/spy-monthly`).catch(() => null).then(data => {
-      if (current === key) renderSpyMonthly(entry, data);
-    });
+    loadSpyChart(entry, key, base);
   }
+}
+
+async function loadSpyChart(entry, key, base) {
+  const data = await api(`${base}/spy-monthly`).catch(() => null);
+  if (current !== key) return;
+  const hasMonths = Array.isArray(data?.months) && data.months.length > 0;
+  const hasDaily = Array.isArray(data?.daily) && data.daily.length > 0;
+  const hasDailyMetric = (entry.app.downloads_daily ?? entry.spy?.downloads_daily ?? 0) > 0;
+  const needGpDaily = entry.app.store === 'gp' && hasDailyMetric && !hasDaily;
+
+  if (data && data.available !== false && isAdmin && (!hasMonths || needGpDaily)) {
+    if (hasMonths || hasDaily) {
+      renderSpyMonthly(entry, data);
+    } else {
+      const slot = panelEl(appKey(entry.app))?.querySelector('.spy-monthly');
+      if (slot) {
+        slot.innerHTML = '<h3>Doanh thu và lượt tải 12 tháng</h3><div class="panel"><span class="skeleton" style="width:100%;height:180px"></span></div>';
+      }
+    }
+    try {
+      const fresh = await api(`${base}/spy-chart`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      });
+      if (current === key) {
+        renderSpyMonthly(entry, fresh);
+        onMonthly(entry.app, fresh);
+      }
+      return;
+    } catch {
+      if (current === key) renderSpyMonthly(entry, data);
+      return;
+    } finally {
+      refreshCredits();
+    }
+  }
+  renderSpyMonthly(entry, data);
 }
 
 function skeleton() {
@@ -1185,7 +1224,7 @@ function renderSpyMonthly(entry, data) {
     return;
   }
 
-  const width = Math.max(slot.clientWidth, 280);
+  const width = Math.max(slot.clientWidth || slot.parentElement?.clientWidth || 520, 280);
   // A Google Play game the sync does not cover (under its daily, revenue and downloads floors) gets its line bought by
   // hand, from a chart button in the Lượt tải ngày box, the overview's last (13/10/2026).
   if (entry.app.store === 'gp' && !days.size && isAdmin) {
@@ -1197,7 +1236,11 @@ function renderSpyMonthly(entry, data) {
     <div class="monthly-chart">
       ${monthlyChart(months, values, width, days)}
       <div class="chart-tip" hidden></div>
-    </div>${data.months ? '' : buyMonthly}`;
+    </div>
+    <ul class="chart-legend" aria-label="Chú thích màu biểu đồ">${[
+    ...SERIES.filter(s => values[s.field].some(v => v != null)).map(s => ({ field: s.field, label: s.label, axis: s.field === 'revenue' ? 'trục trái' : 'trục phải' })),
+    ...(days.size ? [{ field: 'daily', label: t('downloadsDay'), axis: 'trục phải, theo ngày' }] : []),
+  ].map(l => `<li data-field="${l.field}"><i></i>${esc(l.label)}<small>${esc(l.axis)}</small></li>`).join('')}</ul>${data.months ? '' : buyMonthly}`;
 
   const chart = slot.querySelector('.monthly-chart');
   const tip = chart.querySelector('.chart-tip');
@@ -1512,7 +1555,7 @@ function render({ app: a, sibling, spy, admob, apk, publisherCountry }, { primar
           <button type="button" class="icon-btn domain-link" data-delete title="Xoá khỏi database" aria-label="Xoá khỏi database">${icon('trash')}</button>` : ''}</div>
     </div>
     ${kpis}
-    ${paid ? '<div class="spy-monthly"></div>' : ''}
+    ${paid || a.monthly ? '<div class="spy-monthly"></div>' : ''}
     ${paid ? '' : `${estimateBlock('sensortower', a, false)}${estimateBlock('appmagic', a)}`}
     ${mediaSection(a)}
     ${adsSection(spy)}

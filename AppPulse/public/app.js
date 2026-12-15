@@ -129,7 +129,7 @@ const COLUMNS = [
   { id: 'daily', key: 'ipd', label: t('downloadsDay'), cls: 'num', dir: 'desc', title: 'Chỉ Google Play' },
   { id: 'revenue', key: 'revenue', label: t('revenueMonth'), cls: 'num', field: 'revenue', dir: 'desc', paid: true, title: 'Doanh thu tháng gần nhất theo ước tính, toàn cầu, trước phí cửa hàng' },
   { id: 'downloads', key: 'downloads', label: t('downloadsMonth'), cls: 'num', field: 'downloads', dir: 'desc', paid: true, title: 'Lượt tải tháng gần nhất theo ước tính, toàn cầu. Có cho cả App Store, nơi cửa hàng không công bố số nào' },
-  { id: 'trend', key: null, label: t('trend'), head: trendHead, paid: true, title: '12 tháng gần nhất, mỗi đường một thang riêng' },
+  { id: 'trend', key: null, label: t('trend'), head: () => trendHead(true), paid: true, title: '12 tháng gần nhất, mỗi đường một thang riêng' },
   { id: 'revenue_total', key: 'revenue_total', label: t('revenueTotal'), cls: 'num', dir: 'desc', defaultHidden: true, paid: true, title: 'Doanh thu cộng dồn từ ngày phát hành, số ước tính' },
   { id: 'free', key: 'free', label: t('chartFree'), cls: 'num', dir: 'asc', defaultHidden: true, title: 'Thứ tự Top Free trong các game khớp bộ lọc. Dòng #nhỏ bên dưới là hạng gốc trong bảng của thể loại và quốc gia đang chọn. Số nhạt kèm tên thể loại là hạng trong bảng thể loại chính của game chỉ có thể loại đang lọc là thể loại phụ' },
   { id: 'score', key: 'score', label: t('score'), cls: 'num', dir: 'desc', defaultHidden: true },
@@ -187,7 +187,7 @@ const CELLS = {
   revenue: a => money(a.revenue_month),
   revenue_total: a => money(a.revenue_lifetime),
   downloads: a => compact(a.downloads_month || null),
-  trend: a => trendCell(a.monthly),
+  trend: a => trendCell(a.monthly, a),
   score: a => (a.score ? `<span class="score">${icon('star')}${a.score.toFixed(1)}</span>` : NIL),
   ratings: a => compact(a.ratings),
   rpd: a => metric(a.ratings_per_day, a.ratings_method),
@@ -914,6 +914,27 @@ function skeletonRows() {
   return Array.from({ length: 10 }, () => `<tr class="skeleton-row" aria-hidden="true">${cells}</tr>`).join('');
 }
 
+function fillMonthly({ store, id }, monthly) {
+  if (!monthly) return;
+  shownLists.clear();
+  const apply = l => {
+    if (l.store !== store || l.id !== id) return false;
+    l.monthly = monthly;
+    return true;
+  };
+  const [rows, table, html] = state.view === 'signals' ? [state.signalRows, $('#signalsBody tbody'), signalRowHtml]
+    : savedList() ? [state.rows, savedView.querySelector('tbody'), signalRowHtml]
+      : state.view === 'charts' ? [state.rows, tbody, rowHtml] : [];
+  rows?.forEach((row, i) => {
+    if (![row, ...(row.listings ?? [])].map(apply).includes(true)) return;
+    const tr = table?.children[i];
+    if (!tr) return;
+    tr.insertAdjacentHTML('afterend', html(row));
+    if (tr.draggable) tr.nextElementSibling.draggable = true;
+    tr.remove();
+  });
+}
+
 // Sensor Tower's figures a game's page just fetched fill that listing's 0s in the rows on screen, as the server now
 // does (listApps), each row redrawn where it is: the list keeps its order until the view changes, which gets the
 // server's order (the user's call, 28/09/2026: a row moving away lost the game just looked at).
@@ -1415,6 +1436,78 @@ tbody.addEventListener('error', e => {
   if (e.target.tagName === 'IMG' && !retryImage(e.target)) e.target.removeAttribute('src');
 }, true);
 
+// On-demand chart fetching directly from the outer table (single row or visible page batch).
+$('#results').addEventListener('click', async e => {
+  const one = e.target.closest('[data-trend-fetch]');
+  if (one) {
+    const key = one.dataset.trendFetch;
+    const idx = key.indexOf(':');
+    if (idx < 0) return;
+    const store = key.slice(0, idx);
+    const id = key.slice(idx + 1);
+    one.disabled = true;
+    one.setAttribute('aria-busy', 'true');
+    try {
+      const data = await api(`/api/apps/${store}/${encodeURIComponent(id)}/spy-chart`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      });
+      fillMonthly({ store, id }, data);
+    } catch (err) {
+      toast(err.message);
+      one.disabled = false;
+      one.removeAttribute('aria-busy');
+    } finally {
+      refreshCredits();
+    }
+    return;
+  }
+
+  const batch = e.target.closest('[data-trend-batch]');
+  if (!batch) return;
+  const rows = state.view === 'signals' ? state.signalRows : state.rows;
+  const missing = [];
+  const seen = new Set();
+  for (const r of rows ?? []) {
+    for (const l of (r.listings ?? [r])) {
+      if (l.store !== 'gp' && l.store !== 'ios') continue;
+      if (l.monthly?.months?.length) continue;
+      const k = `${l.store}:${l.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      missing.push({ store: l.store, id: l.id });
+    }
+  }
+  if (!missing.length) {
+    toast('Các game đang hiển thị đã có biểu đồ');
+    return;
+  }
+  batch.disabled = true;
+  batch.setAttribute('aria-busy', 'true');
+  // Every game on the page, 30 a request (the server's cap), each chunk drawn as soon as it lands.
+  let filled = 0;
+  const errors = [];
+  try {
+    for (let i = 0; i < missing.length; i += 30) {
+      toast(`Đang tải biểu đồ ${Math.min(i + 30, missing.length)}/${missing.length}…`);
+      const res = await api('/api/apps/batch-monthly', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: missing.slice(i, i + 30) }),
+      });
+      for (const item of res.rows ?? []) fillMonthly(item, item.monthly);
+      filled += (res.rows ?? []).length;
+      errors.push(...(res.errors ?? []));
+      if (res.errors?.some(m => /402|403/.test(m))) break;
+    }
+    toast(`Đã tải biểu đồ cho ${filled}/${missing.length} game`);
+    if (errors.length) toast(`Có ${errors.length} lỗi: ${errors[0]}`);
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    batch.disabled = false;
+    batch.removeAttribute('aria-busy');
+    refreshCredits();
+  }
+});
+
 function goToPage(page) {
   state.page = page;
   scheduleLoad({ resetPage: false, delay: 0 });
@@ -1465,7 +1558,7 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   applyParamsToForm(params);
   initSlidingIndicators();
-  initDrawer(() => state.meta, refresh, fillSensorTower);
+  initDrawer(() => state.meta, refresh, fillSensorTower, fillMonthly);
   initSync(() => state.meta, refresh);
   initFind(refresh);
   enableSpySearch(!!state.meta?.spy?.search);
