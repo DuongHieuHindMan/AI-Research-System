@@ -39,7 +39,7 @@ const { migrateCore } = await import('../src/core/schema.js');
 const { runPlatformSync } = await import('../src/core/sync-runner.js');
 const { parseBoard, parseGamePage } = await import('../src/lib/gamedata.js');
 const { titleKey } = await import('../src/modules/console/util.js');
-const { listPlayers, refDetail, storeEstimates } = await import('../src/modules/console/repo.js');
+const { listConsoleGames, listPlayers, refDetail, storeEstimates } = await import('../src/modules/console/repo.js');
 const { default: gamedata, boardMetrics, pageMetrics } = await import('../src/modules/console/sources/gamedata.js');
 const { parse: parseIr } = await import('../src/modules/console/sources/nintendo-ir.js');
 const { parse: parseEshop } = await import('../src/modules/console/sources/nintendo-us.js');
@@ -224,4 +224,105 @@ test('store rows stay in console_games, reference rows go to games + game_metric
   ]);
   assert.match(detail.labels.players_now_ps, /ước lượng/);
   assert.equal(refDetail(p, new URLSearchParams({ title: 'Unknown Game' })).id, null);
+});
+
+// ---- Store sources page through the whole catalog (offline: mocked stores, no real request).
+const { default: psStore } = await import('../src/modules/console/sources/ps.js');
+const { default: xboxStore } = await import('../src/modules/console/sources/xbox.js');
+const { default: nintendoStore } = await import('../src/modules/console/sources/nintendo.js');
+const json = o => JSON.stringify(o);
+const psProduct = id => ({ id, name: `Game ${id}`, price: { basePrice: '$9.99', discountedPrice: '$9.99' }, platforms: ['PS5'] });
+// Store answering categoryGridRetrieve: `lists[categoryId]` = ids in the store's order; failAt = [categoryId, offset] answers 404.
+const psRoute = (lists, failAt) => url => {
+  const v = JSON.parse(new URL(url).searchParams.get('variables'));
+  if (failAt && failAt[0] === v.id && failAt[1] === v.pageArgs.offset) return null;
+  const ids = lists[v.id];
+  return json({ data: { categoryGridRetrieve: { pageInfo: { totalCount: ids.length, offset: v.pageArgs.offset, size: v.pageArgs.size, isLast: false }, products: ids.slice(v.pageArgs.offset, v.pageArgs.offset + v.pageArgs.size).map(psProduct) } } });
+};
+const F2P = '30749d2c-738f-4c36-9d6b-7ed517cca9ee', BEST = '4cbf39e2-5749-4970-ba81-93a489e4570c';
+const seq = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+
+test('console/ps: pages of 100 until totalCount; Free-to-Play first, rank = place in the store order, duplicates dropped', async () => {
+  const lists = { [F2P]: seq('f', 120), [BEST]: [...seq('f', 20), ...seq('b', 210)] }; // Best Sellers repeats 20 free games
+  const items = await offline(psRoute(lists), async calls => {
+    const out = await psStore.fetch();
+    assert.equal(calls.length, 2 + 3, '120 -> 2 pages, 230 -> 3 pages');
+    assert.ok(calls.every(u => JSON.parse(new URL(u).searchParams.get('variables')).pageArgs.size === 100));
+    return out;
+  });
+  assert.equal(items.length, 120 + 210);
+  assert.deepEqual(items.filter(g => g.chart === 'PS Store Free-to-Play').map(g => g.rank), Array.from({ length: 120 }, (_, i) => i + 1));
+  const b20 = items.find(g => g.id === 'b0');
+  assert.deepEqual([b20.chart, b20.rank], ['PS Store Best Sellers', 21], 'rank counts the 20 repeated games too: it is the store position');
+  assert.equal(new Set(items.map(g => g.id)).size, items.length);
+});
+
+test('console/ps: a failing page fails the source (old rows stay); a stale category id is reported, not silently empty', async () => {
+  const lists = { [F2P]: seq('f', 120), [BEST]: seq('b', 230) };
+  await assert.rejects(offline(psRoute(lists, [BEST, 200]), () => psStore.fetch()), /HTTP 404/);
+  await assert.rejects(offline(psRoute({ [F2P]: seq('x', 50), [BEST]: seq('x', 50) }), () => psStore.fetch()), /không có game mới/);
+  const kept = consoleMod.sync.save([res('ps', [])]);
+  assert.equal(kept.report[0].count, 0);
+  assert.ok(ids('ps').length > 0, 'a source that failed hands save() no items: the previous rows stay');
+});
+
+test('console/xbox: every SIGL id, displaycatalog in chunks of 20, rank = SIGL order; a failing chunk fails the source', async () => {
+  const sigl = seq('X', 45);
+  const route = failChunk => url => {
+    if (url.includes('catalog.gamepass.com')) return json([{ siglId: 'f6f1' }, ...sigl.map(id => ({ id }))]);
+    const asked = decodeURIComponent(new URL(url).searchParams.get('bigIds')).split(',');
+    if (failChunk && asked[0] === failChunk) return null;
+    return json({ Products: asked.map(id => ({ ProductId: id, LocalizedProperties: [{ ProductTitle: `T ${id}` }] })) });
+  };
+  const items = await offline(route(), async calls => {
+    const out = await xboxStore.fetch();
+    assert.equal(calls.length, 1 + 3, '45 ids -> 20 + 20 + 5');
+    return out;
+  });
+  assert.deepEqual(items.map(g => g.rank), Array.from({ length: 45 }, (_, i) => i + 1));
+  assert.equal(new Set(items.map(g => g.chart)).size, 1);
+  await assert.rejects(offline(route('X20'), () => xboxStore.fetch()), /HTTP 404/);
+});
+
+test('console/nintendo: start/rows pages until numFound; Deals first, the catalog list repeats none of them; a failing page fails the source', async () => {
+  const deals = seq('d', 1200), all = [...seq('d', 100), ...seq('a', 2200)]; // the catalog list contains 100 of the deals
+  const route = failStart => url => {
+    const u = new URL(url), start = Number(u.searchParams.get('start')), rows = Number(u.searchParams.get('rows'));
+    const list = u.searchParams.get('fq').includes('price_has_discount_b') ? deals : all;
+    if (failStart === start && list === all) return null;
+    return json({ response: { numFound: list.length, start, docs: list.slice(start, start + rows).map(fs_id => ({ fs_id, title: `T ${fs_id}`, price_sorting_f: 10 })) } });
+  };
+  const items = await offline(route(), async calls => {
+    const out = await nintendoStore.fetch();
+    assert.equal(calls.length, 2 + 3, '1200 -> 2 pages, 2300 -> 3 pages');
+    return out;
+  });
+  assert.equal(items.length, 1200 + 2200);
+  assert.equal(items.filter(g => g.chart === 'Nintendo Switch Deals').length, 1200);
+  assert.equal(items.find(g => g.id === 'a0').rank, 101, 'rank = place in the catalog list, deals included');
+  await assert.rejects(offline(route(1000), () => nintendoStore.fetch()), /HTTP 404/);
+});
+
+test('listConsoleGames: SQL paging, sort with nulls last, filters and q on a few thousand rows', () => {
+  db.exec("DELETE FROM console_games");
+  const ins = db.prepare("INSERT INTO console_games (platform, id, title, publisher, genre, price, discount_pct, score, rank, chart) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'c')");
+  db.exec('BEGIN');
+  for (let i = 0; i < 3000; i++) ins.run(['ps', 'xbox', 'nintendo'][i % 3], `g${i}`, `Game ${i}${i % 100 === 0 ? ' 100%_off' : ''}`, 'Pub', i % 2 ? 'Action' : '', i % 4 ? 5 : 0, i % 5 ? 0 : 20, i % 7 ? null : 4.5, i + 1);
+  db.exec('COMMIT');
+  const get = o => listConsoleGames(new URLSearchParams(o));
+  const first = get({});
+  assert.deepEqual([first.total, first.pageSize, first.rows.length, first.rows[0].rank, first.counts], [3000, 50, 50, 1, { ps: 1000, xbox: 1000, nintendo: 1000 }]);
+  assert.equal(get({ page: '60' }).rows.length, 50);
+  assert.equal(get({ page: '61' }).rows.length, 0);
+  assert.deepEqual(get({ platform: 'xbox' }).rows.slice(0, 2).map(g => g.rank), [2, 5]);
+  const byScore = get({ sort: 'score', dir: 'desc' });
+  assert.equal(byScore.rows[0].score, 4.5);
+  assert.equal(get({ sort: 'score', dir: 'desc', page: '60' }).rows.at(-1).score, null, 'no score: last');
+  assert.equal(get({ sort: 'title', dir: 'desc' }).rows[0].title, 'Game 999');
+  assert.equal(get({ pricing: 'free' }).total, 750);
+  assert.equal(get({ pricing: 'discount' }).total, 600);
+  assert.equal(get({ genre: 'Game' }).total, 1500, 'a row without a genre is listed as Game');
+  assert.deepEqual(get({}).genres, ['Action', 'Game']);
+  assert.equal(get({ q: '100%_off' }).total, 30, '% and _ in the search text are not wildcards');
+  assert.equal(get({ q: 'GAME 2999' }).rows[0].id, 'g2999');
 });

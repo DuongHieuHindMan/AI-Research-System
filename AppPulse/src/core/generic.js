@@ -39,7 +39,10 @@ const KIND_ORDER = { exact: 0, rank: 1, estimate: 2, band: 3 };
 // (exact > rank > estimate > band), then the platform's optional `sourcePriority` list, then source id.
 export function latestMetrics(p, ids = null) {
   const pri = s => { const i = (p.sourcePriority ?? []).indexOf(s); return i < 0 ? 1e9 : i; };
-  const rows = db.prepare('SELECT game_id, metric, value, kind, source, day FROM game_metrics WHERE platform = ?').all(p.id);
+  // A platform with reference sources (`shared`, console) also stores per-listing metrics of its own store sources: 100k+ rows a day that
+  // no list reads, so read only the reference sources there.
+  const shared = (p.sources ?? []).filter(s => s.shared).map(s => s.id);
+  const rows = db.prepare(`SELECT game_id, metric, value, kind, source, day FROM game_metrics WHERE platform = ?${shared.length ? ` AND source IN (${shared.map(() => '?').join(',')})` : ''}`).all(p.id, ...shared);
   rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
     || (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9)
     || pri(a.source) - pri(b.source)

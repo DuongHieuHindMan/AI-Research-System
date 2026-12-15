@@ -38,17 +38,37 @@ export function refDetail(p, params) {
   return { ...(d ?? { id: null, history: [] }), ...naming(p) };
 }
 
+const PAGE_SIZE = 50;
+// Sort key -> SQL; NULLs (no score / release date) go last either way; ties fall back to rank, then title.
+const SORT_SQL = { rank: 'rank', title: 'title COLLATE NOCASE', price: 'price', discount: 'discount_pct', score: 'score', released: 'released' };
+
+/** One page of the store list, filtered and sorted in SQL (the table holds the whole store catalogs: ~30k rows). */
 export function listConsoleGames(params) {
   const platform = params.get('platform') || '';
   const genre = params.get('genre') || '';
   const pricing = params.get('pricing') || '';
   const q = (params.get('q') ?? '').trim().toLowerCase();
-  const sort = params.get('sort') || 'rank';
-  const dir = params.get('dir') === 'desc' ? 'desc' : 'asc';
+  const sort = SORT_SQL[params.get('sort')] ? params.get('sort') : 'rank';
+  const dir = params.get('dir') === 'desc' ? 'DESC' : 'ASC';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const pageSize = 50;
 
-  const all = db.prepare('SELECT * FROM console_games').all().map(r => ({
+  const where = [], args = [];
+  if (platform) { where.push('platform = ?'); args.push(platform); }
+  if (genre) { where.push("COALESCE(NULLIF(genre, ''), 'Game') = ?"); args.push(genre); }
+  if (pricing === 'free') where.push('COALESCE(price, 0) = 0');
+  else if (pricing === 'paid') where.push('price > 0');
+  else if (pricing === 'discount') where.push('discount_pct > 0');
+  if (q) {
+    const like = `%${q.replace(/[!%_]/g, '!$&')}%`; // '!' escapes LIKE wildcards in the text
+    where.push("(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(COALESCE(publisher, '')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(NULLIF(genre, ''), 'Game')) LIKE ? ESCAPE '!')");
+    args.push(like, like, like);
+  }
+  const cond = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const col = SORT_SQL[sort];
+  const order = `${['rank', 'title'].includes(sort) ? '' : `${col} IS NULL, `}${col} ${dir}${sort === 'rank' ? ', title COLLATE NOCASE' : ', rank, title COLLATE NOCASE'}`;
+
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM console_games ${cond}`).get(...args).n;
+  const rows = db.prepare(`SELECT * FROM console_games ${cond} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE).map(r => ({
     platform: r.platform,
     id: r.id,
     title: r.title,
@@ -71,56 +91,9 @@ export function listConsoleGames(params) {
     screenshots: parseJson(r.screenshots_json, []),
     description: r.description || '',
   }));
-
-  const genres = [...new Set(all.map(g => g.genre).filter(Boolean))].sort();
-  const counts = {
-    ps: all.filter(g => g.platform === 'ps').length,
-    xbox: all.filter(g => g.platform === 'xbox').length,
-    nintendo: all.filter(g => g.platform === 'nintendo').length,
-  };
-
-  let rows = all;
-  if (platform) rows = rows.filter(g => g.platform === platform);
-  if (genre) rows = rows.filter(g => g.genre === genre);
-  if (pricing === 'free') rows = rows.filter(g => (g.price ?? 0) === 0);
-  else if (pricing === 'paid') rows = rows.filter(g => (g.price ?? 0) > 0);
-  else if (pricing === 'discount') rows = rows.filter(g => (g.discount_pct ?? 0) > 0);
-  if (q) {
-    rows = rows.filter(g =>
-      g.title.toLowerCase().includes(q)
-      || g.publisher.toLowerCase().includes(q)
-      || g.genre.toLowerCase().includes(q)
-    );
-  }
-
-  const sign = dir === 'asc' ? 1 : -1;
-  rows.sort((a, b) => {
-    if (sort === 'title') return a.title.localeCompare(b.title) * sign;
-    if (sort === 'price') return ((a.price ?? 0) - (b.price ?? 0)) * sign;
-    if (sort === 'discount') return ((a.discount_pct ?? 0) - (b.discount_pct ?? 0)) * sign;
-    if (sort === 'score') {
-      if (a.score == null && b.score == null) return 0;
-      if (a.score == null) return 1;
-      if (b.score == null) return -1;
-      return (a.score - b.score) * sign;
-    }
-    if (sort === 'released') {
-      if (!a.released && !b.released) return 0;
-      if (!a.released) return 1;
-      if (!b.released) return -1;
-      return a.released.localeCompare(b.released) * sign;
-    }
-    return ((a.rank ?? 999) - (b.rank ?? 999)) * sign || a.title.localeCompare(b.title);
-  });
-
-  return {
-    total: rows.length,
-    page,
-    pageSize,
-    genres,
-    counts,
-    rows: rows.slice((page - 1) * pageSize, page * pageSize),
-  };
+  const genres = db.prepare("SELECT DISTINCT COALESCE(NULLIF(genre, ''), 'Game') AS g FROM console_games ORDER BY g").all().map(r => r.g);
+  const counts = { ps: 0, xbox: 0, nintendo: 0, ...Object.fromEntries(db.prepare('SELECT platform, COUNT(*) AS n FROM console_games GROUP BY platform').all().map(r => [r.platform, r.n])) };
+  return { total, page, pageSize: PAGE_SIZE, genres, counts, rows };
 }
 
 export function getConsoleGame(platform, id) {

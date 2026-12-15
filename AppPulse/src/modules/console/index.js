@@ -7,6 +7,7 @@ import { saveGeneric } from '../../core/generic.js';
 import { getConsoleGame, listConsoleGames, listPlayers, refDetail, storeEstimates } from './repo.js';
 
 const SUB_NAME = { ps: 'PlayStation', xbox: 'Xbox', switch: 'Switch' };
+let listCache = { key: '', items: [] };
 const PS_LIST = { ps5: 'PS5', ps4: 'PS4', psvr2: 'PS VR2', f2p: 'Free-to-Play' };
 
 export default {
@@ -61,6 +62,7 @@ export default {
     synced_at TEXT,
     PRIMARY KEY (platform, id)
   );
+  CREATE INDEX IF NOT EXISTS idx_console_games_rank ON console_games (platform, rank);
     `);
   },
 
@@ -121,8 +123,13 @@ export default {
     },
   ],
 
+  // Memoized per table state: building ~30k list items (JSON-parsing tags) on every /api/apps call cost 200+ ms.
+  // shortcut: one entry keyed by row count + newest synced_at; upgrade if rows are ever edited without a sync.
   listItems() {
-    return db.prepare('SELECT * FROM console_games').all().map(r => {
+    const v = db.prepare('SELECT COUNT(*) AS n, MAX(synced_at) AS t FROM console_games').get();
+    const key = `${v.n}|${v.t}`;
+    if (listCache.key === key) return listCache.items;
+    const items = db.prepare('SELECT * FROM console_games').all().map(r => {
       const store = r.platform === 'ps' || r.platform === 'xbox' || r.platform === 'nintendo' ? r.platform : 'console';
       return listItem({
         store,
@@ -139,6 +146,8 @@ export default {
         price: r.price ?? 0,
       });
     });
+    listCache = { key, items };
+    return items;
   },
 
   counts: () => ({ console: db.prepare('SELECT COUNT(*) AS n FROM console_games').get().n }),
