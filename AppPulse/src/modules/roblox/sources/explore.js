@@ -1,7 +1,7 @@
 // Explore charts: rank in each sort + ccu/votes from the card.
 import { sortCards, fromCard, attachIcons } from '../lib.js';
 
-const SORTS = { 'top-earning': 'rank_top_earning', 'top-playing-now': 'rank_top_playing', 'top-trending': 'rank_top_trending', 'up-and-coming': 'rank_up_and_coming' };
+const SORTS = { 'top-earning': 'rank_top_earning', 'top-playing-now': 'rank_top_playing_now', 'top-trending': 'rank_top_trending', 'up-and-coming': 'rank_up_and_coming' };
 
 export default {
   id: 'explore', label: 'Roblox Explore charts', order: 10, timeoutMs: 60000,

@@ -66,6 +66,27 @@ test('generic platform: games + metrics stored, listed, merged across sources', 
   assert.equal(detailGeneric(p, 'nope'), null);
 });
 
+test('generic platform: one metric from several sources -> newest day, then kind, then sourcePriority; extra merged', async () => {
+  const one = (extra, metrics) => async () => ({ items: [{ id: '1', title: 'One', extra }], metrics: metrics.map(([metric, value, kind]) => ({ game_id: '1', metric, value, kind })) });
+  const p = {
+    id: 'pri', label: 'Pri', api: 'pri', sourcePriority: ['b', 'a'],
+    sources: [
+      { id: 'a', fetch: one({ links: { a: 'https://a.test/1' } }, [['ccu', 10], ['rev', 5, 'estimate'], ['pay_min', 1, 'band'], ['pay_max', 9, 'band']]) },
+      { id: 'b', fetch: one({ links: { b: 'https://b.test/1' }, note: 'kept' }, [['ccu', 20], ['rev', 7, 'exact']]) },
+      { id: 'c', fetch: async () => ({ items: [{ id: '2', title: 'Two' }], metrics: [{ game_id: '1', metric: 'ccu', value: 30 }, { game_id: '2', metric: 'pay_max', value: 100, kind: 'band' }] }) },
+    ],
+  };
+  await runPlatformSync(p);
+  // an older exact value from the preferred source must lose to today's estimate
+  db.prepare("INSERT INTO game_metrics (platform, game_id, source, metric, value, kind, day) VALUES ('pri', '1', 'b', 'old', 1, 'exact', '2000-01-01'), ('pri', '1', 'a', 'old', 2, 'estimate', '2000-01-02')").run();
+  const g = detailGeneric(p, '1');
+  assert.equal(g.metrics.ccu.source, 'b', 'sourcePriority order, unlisted sources last');
+  assert.equal(g.metrics.rev.source, 'b', 'exact beats estimate');
+  assert.equal(g.metrics.old.source, 'a', 'newest day first');
+  assert.deepEqual(g.extra, { links: { a: 'https://a.test/1', b: 'https://b.test/1' }, note: 'kept' }, 'each source keeps its own link');
+  assert.deepEqual(listGeneric(p, new URLSearchParams('sort=pay')).rows.map(r => r.id), ['2', '1'], 'a band column sorts by its upper end');
+});
+
 test('web: a failed portal keeps its previous rows', async () => {
   const web = (await import('../src/modules/web/index.js')).default;
   web.migrate(db);

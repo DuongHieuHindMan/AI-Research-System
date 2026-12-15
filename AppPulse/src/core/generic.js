@@ -33,12 +33,17 @@ export function saveGeneric(results, { platform: p }) {
   return { count };
 }
 
-// Latest value of every metric per game (newest day wins; ties keep the first source alphabetically).
-function latestMetrics(platformId, ids = null) {
-  const rows = db.prepare(`
-    SELECT game_id, metric, value, kind, source, day FROM game_metrics
-    WHERE platform = ? ORDER BY day DESC, source ASC
-  `).all(platformId);
+const KIND_ORDER = { exact: 0, rank: 1, estimate: 2, band: 3 };
+
+// The value shown for every metric of a game when several sources report it: newest day, then kind
+// (exact > rank > estimate > band), then the platform's optional `sourcePriority` list, then source id.
+function latestMetrics(p, ids = null) {
+  const pri = s => { const i = (p.sourcePriority ?? []).indexOf(s); return i < 0 ? 1e9 : i; };
+  const rows = db.prepare('SELECT game_id, metric, value, kind, source, day FROM game_metrics WHERE platform = ?').all(p.id);
+  rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
+    || (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9)
+    || pri(a.source) - pri(b.source)
+    || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));
   const by = new Map();
   for (const m of rows) {
     if (ids && !ids.has(m.game_id)) continue;
@@ -61,10 +66,11 @@ export function listGeneric(p, params) {
   const dir = params.get('dir') === 'asc' ? 1 : -1;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const pageSize = Math.min(200, Math.max(1, Number(params.get('page_size')) || 100));
-  const metrics = latestMetrics(p.id);
+  const metrics = latestMetrics(p);
   let rows = db.prepare('SELECT * FROM games WHERE platform = ?').all(p.id).map(r => toGame(r, metrics.get(r.id)));
   if (q) rows = rows.filter(g => `${g.title} ${g.developer ?? ''}`.toLowerCase().includes(q));
-  const key = g => g.metrics[sort]?.value ?? g[sort] ?? null;
+  // A band has no single value: a column naming its base (<metric>_min / <metric>_max) sorts by the upper end.
+  const key = g => (g.metrics[sort] ?? g.metrics[`${sort}_max`])?.value ?? g[sort] ?? null;
   rows.sort((a, b) => {
     const va = key(a), vb = key(b);
     if (va == null) return vb == null ? 0 : 1;   // missing values always last
@@ -81,7 +87,7 @@ export function detailGeneric(p, id) {
     SELECT day, metric, value, kind, source FROM game_metrics
     WHERE platform = ? AND game_id = ? ORDER BY day ASC, metric ASC
   `).all(p.id, id);
-  return { ...toGame(r, latestMetrics(p.id, new Set([id])).get(id)), history };
+  return { ...toGame(r, latestMetrics(p, new Set([id])).get(id)), history };
 }
 
 export function genericRoutes(p) {
@@ -103,7 +109,7 @@ export function genericCounts(p) {
 }
 
 export function genericListItems(p) {
-  const metrics = latestMetrics(p.id);
+  const metrics = latestMetrics(p);
   return db.prepare('SELECT * FROM games WHERE platform = ?').all(p.id).map(r => {
     const m = metrics.get(r.id) ?? {};
     const v = k => m[k]?.value ?? null;

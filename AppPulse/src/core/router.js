@@ -43,6 +43,7 @@ export function manifest() {
     games: p.inAllGames !== false,   // false = not games (e.g. trend feeds): kept out of game totals
     ui: p.ui ?? null,
     columns: p.columns ?? [],
+    metricLabels: p.metricLabels ?? {},   // names for metrics without a column
     syncLabel: p.sync?.label ?? `Đồng bộ ${p.label}`,
     syncable: p.sources.length > 0 && p.free !== false,
     sources: p.sources.map(s => ({ id: s.id, label: s.label })),

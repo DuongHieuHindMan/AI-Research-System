@@ -1,0 +1,244 @@
+{
+ "top": [
+  {
+   "rank": 1,
+   "place_id": "127888232241302",
+   "name": "Anime Pixel Legends",
+   "players_now": 905184,
+   "visits": 148813794,
+   "likes_percent": 93.4,
+   "favourites": 110431,
+   "category": "Anime",
+   "as_of": "2026-12-15T08:51:26.560Z",
+   "link": "https://ccucheck.com/games/127888232241302"
+  },
+  {
+   "rank": 2,
+   "place_id": "107778070777162",
+   "name": "Steal An Egg",
+   "players_now": 574252,
+   "visits": 13255886589,
+   "likes_percent": 91.1,
+   "favourites": 11081217,
+   "category": "Pets",
+   "as_of": "2026-12-15T08:51:26.560Z",
+   "link": "https://ccucheck.com/games/107778070777162"
+  },
+  {
+   "rank": 3,
+   "place_id": "920587237",
+   "name": "[✏️2D TUESDAY] Adopt Me!",
+   "players_now": 272404,
+   "visits": 45821929646,
+   "likes_percent": 86.5,
+   "favourites": 30010902,
+   "category": "Pets",
+   "as_of": "2026-12-15T08:51:26.560Z",
+   "link": "https://ccucheck.com/games/920587237"
+  }
+ ],
+ "charts": [
+  {
+   "key": "top-earning",
+   "name": "Top Earning",
+   "total": 474,
+   "entries": [
+    {
+     "rank": 1,
+     "players": 113347,
+     "yesterday": 1,
+     "week_ago": 3,
+     "best": 1,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "17625359962",
+      "name": "RIVALS",
+      "link": "https://ccucheck.com/games/17625359962"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 2,
+     "players": 224182,
+     "yesterday": 2,
+     "week_ago": 1,
+     "best": 1,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "2753915549",
+      "name": "Blox Fruits",
+      "link": "https://ccucheck.com/games/2753915549"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 3,
+     "players": 72005,
+     "yesterday": 5,
+     "week_ago": 4,
+     "best": 1,
+     "days_in_chart": 78,
+     "status": null,
+     "game": {
+      "place_id": "8304191830",
+      "name": "Anime Adventures",
+      "link": "https://ccucheck.com/games/8304191830"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 4,
+     "players": 905441,
+     "yesterday": 4,
+     "week_ago": 33,
+     "best": 4,
+     "days_in_chart": 11,
+     "status": null,
+     "game": {
+      "place_id": "127888232241302",
+      "name": "Anime Pixel Legends",
+      "link": "https://ccucheck.com/games/127888232241302"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 5,
+     "players": 273240,
+     "yesterday": 3,
+     "week_ago": 2,
+     "best": 1,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "920587237",
+      "name": "Adopt Me!",
+      "link": "https://ccucheck.com/games/920587237"
+     },
+     "hidden": null
+    }
+   ]
+  },
+  {
+   "key": "top-playing-now",
+   "name": "Top Playing Now",
+   "total": 99,
+   "entries": [
+    {
+     "rank": 1,
+     "players": 905441,
+     "yesterday": 1,
+     "week_ago": 3,
+     "best": 1,
+     "days_in_chart": 13,
+     "status": null,
+     "game": {
+      "place_id": "127888232241302",
+      "name": "Anime Pixel Legends",
+      "link": "https://ccucheck.com/games/127888232241302"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 2,
+     "players": 576386,
+     "yesterday": 2,
+     "week_ago": 1,
+     "best": 1,
+     "days_in_chart": 128,
+     "status": null,
+     "game": {
+      "place_id": "107778070777162",
+      "name": "Steal An Egg",
+      "link": "https://ccucheck.com/games/107778070777162"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 3,
+     "players": 273240,
+     "yesterday": 3,
+     "week_ago": 2,
+     "best": 1,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "920587237",
+      "name": "Adopt Me!",
+      "link": "https://ccucheck.com/games/920587237"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 4,
+     "players": 224182,
+     "yesterday": 4,
+     "week_ago": 4,
+     "best": 2,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "2753915549",
+      "name": "Blox Fruits",
+      "link": "https://ccucheck.com/games/2753915549"
+     },
+     "hidden": null
+    },
+    {
+     "rank": 5,
+     "players": 192901,
+     "yesterday": 5,
+     "week_ago": 5,
+     "best": 1,
+     "days_in_chart": 148,
+     "status": null,
+     "game": {
+      "place_id": "4924922222",
+      "name": "Brookhaven RP",
+      "link": "https://ccucheck.com/games/4924922222"
+     },
+     "hidden": null
+    }
+   ]
+  }
+ ],
+ "game": {
+  "place_id": "920587237",
+  "universe_id": "383310974",
+  "name": "[✏️2D TUESDAY] Adopt Me!",
+  "creator": {
+   "name": "Uplift Games",
+   "type": "group"
+  },
+  "category": "Pets",
+  "genre": "Roleplay & Avatar Sim",
+  "players_now": 272900,
+  "visits": 45821972017,
+  "likes": 9715866,
+  "dislikes": 1519643,
+  "likes_percent": 86.5,
+  "favourites": 30010910,
+  "all_time_peak": {
+   "players": 2074446,
+   "on": "2026-12-05"
+  },
+  "tracked_since": "2026-02-21",
+  "history_from": "2026-02-21",
+  "found_early": null,
+  "staying_power": {
+   "score": 224225,
+   "kept_percent": 52,
+   "weeks_held": 4,
+   "direction": "Fading",
+   "faded": false,
+   "too_new": false,
+   "label": "Held 220,000+ every day for 4 weeks · Fading",
+   "rank": 3,
+   "as_of": "2026-12-14"
+  },
+  "created_on_roblox": "2017-07-14",
+  "updated_on_roblox": "2026-12-15T08:00:09.415Z",
+  "roblox_url": "https://www.roblox.com/games/920587237"
+ }
+}

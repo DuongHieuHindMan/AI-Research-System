@@ -23,6 +23,8 @@ src/
     sync-runner.js      chạy từng nguồn (song song, timeout, bắt lỗi riêng), ghi source_runs + game_metrics, gọi save()
     router.js           khớp route do module khai báo; /api/platforms (manifest)
     generic.js          route + save mặc định cho nền tảng không có bảng riêng (dùng bảng games)
+  lib/
+    gamedata.js         đọc gamedata.live (HTML) dùng chung cho mọi module, không nhắc tên nền tảng nào
   modules/<id>/
     index.js            khai báo nền tảng (hợp đồng bên dưới)
     sources/*.js        mỗi file 1 nguồn
@@ -54,6 +56,12 @@ export default {
 };
 ```
 
+Quy ước cho nguồn của nền tảng dùng bảng chung (`games` + `game_metrics`):
+
+- **`extra.links[<id nguồn>]`** = URL trang của game đó trên site của nguồn. `extra_json` của các nguồn được gộp (`json_patch`), nên mỗi nguồn giữ link riêng; ngăn chi tiết dùng link này ở mục "So sánh nguồn".
+- **Khoảng ước lượng** = 2 chỉ số `kind: 'band'` tên `<chỉ số>_min` và `<chỉ số>_max` của cùng một nguồn. Cột khai báo tên gốc (`{ metric: 'dev_revenue_month_usd' }`): giao diện gộp thành `min–max`, API sắp xếp theo `_max`.
+- **Cùng một chỉ số từ nhiều nguồn** được lưu song song (khóa có `source`). Giá trị hiển thị trong bảng được chọn theo: ngày mới nhất → `kind` (`exact` > `rank` > `estimate` > `band`) → `sourcePriority` của nền tảng → id nguồn. Mỗi ô có tooltip `Nguồn: <label> · <ngày>`; ô ước lượng ghi thêm tên nguồn ngay dưới số.
+
 ### Hợp đồng nền tảng — `src/modules/<id>/index.js`
 
 ```js
@@ -80,6 +88,8 @@ export default {
   linkMobile(index) {},             // ghép với game mobile sau khi đồng bộ
   ui: { script: './webgames-ui.js', init: 'initWebGames' },  // không có → generic-ui.js
   columns: [{ metric: 'rank', label: 'Hạng' }],               // cho generic-ui
+  metricLabels: { likes: 'Like' },                            // tùy chọn, generic-ui: tên của chỉ số không có cột (ngăn chi tiết)
+  sourcePriority: ['a', 'b'],                                 // tùy chọn, bảng chung: nguồn được ưu tiên khi nhiều nguồn cùng báo 1 chỉ số
   cli: { '--flag': async () => {} },                          // tùy chọn: thêm cờ cho `node src/sync.js --flag`
   startupLog() {},                                            // tùy chọn: các dòng in ra khi server khởi động
 };
@@ -136,6 +146,25 @@ export default {
 - **Mobile** ghi thêm vào `game_metrics` từ bước 6: `platform = 'mobile'`, `game_id = '<store>:<id>'`, `source` = id nguồn ước lượng (`sensortower`: `downloads_month`, `revenue_month` kind `estimate`; `appstorespy`: `revenue_month`, `revenue_lifetime`, `downloads_month`, `downloads_lifetime`, `downloads_exact`, `downloads_daily` kind `estimate`, cả app trong sync lẫn app lấy từ catalogue; `app-ads`: `admob_pubs`, `ad_networks` kind `exact`; `appmagic`, `apple-ads` khi gọi on-demand). Các cột cũ (`sensortower_json`, `appmagic_json`, `apple_ads_json`, `admob_json`, `apk_json`) vẫn được ghi vì UI còn đọc.
 - **`source_runs`**: log từng nguồn mỗi lần sync (ok/lỗi, số dòng, thời gian).
 
+### Roblox: các nguồn (`src/modules/roblox/sources/`)
+
+Roblox chỉ công bố người chơi, lượt chơi, yêu thích, like. Doanh thu, thời lượng phiên, người chơi theo thiết bị là **ước lượng của bên thứ ba**: lưu với `kind` `estimate`/`band`, hiển thị kèm tên nguồn và link, chỉ để tham khảo.
+
+| Nguồn | Lấy từ | Chỉ số | Request / lần sync |
+|---|---|---|---|
+| `ccucheck` | API chính thức `ccucheck.com/api/v1` (`/top`, `/charts`) | `ccu`, `visits`, `favorites`, `like_percent` (exact), `rank_<chart>` (rank: `rank_top_earning`, `rank_top_trending`, `rank_trending_in_<genre>`…); có key thêm `likes`, `dislikes`, `all_time_peak_ccu` | 3 (không key) · 46 (có key) |
+| `rotrends` | `api.rotrends.com/explore/games/all` (JSON mà trang /games của họ gọi) | `ccu`, `visits`, `favorites`, `likes`, `dislikes`, `like_percent` (exact), `avg_session_min` (estimate) | 2 |
+| `gamedata` | HTML `gamedata.live/roblox`, `/roblox-earnings`, `/game/<slug>` qua `src/lib/gamedata.js` | `dev_revenue_month_usd`, `player_spend_month_usd`, `ccu_mobile`/`ccu_pc`/`ccu_console` (band `_min`/`_max`), `hours_day`, `ccu_avg_30d` (estimate), `ccu`, `ccu_peak_24h`, `ccu_change_7d_pct`, `all_time_peak_ccu`, `visits`, `visits_day`, `favorites` (exact) | 4 + tối đa 15 trang game, cách nhau 1 giây |
+| `creatorexchange` | `creatorexchange.io/api/v2/roblox/discover` (tab `top_earning`, `most_playing`) | `revenue_day_robux`, `revenue_per_visit_robux`, `minutes_30d` (estimate), `rank_top_earning` (rank), `ccu`, `visits`, `favorites`, `like_percent` (exact) | 2 |
+| `search` | Roblox omni-search | `ccu`, `likes`, `dislikes` (exact) | 12 |
+| `explore`, `details` | Roblox explore-api, Games API | đang hỏng phía Roblox (báo lỗi rõ, không ghi số giả) | |
+
+- **`CCUCHECK_API_KEY`** (tùy chọn, trong `.env`): key miễn phí tạo ở `ccucheck.com/account/developer`, gửi bằng `Authorization: Bearer *** Không có key: 60 request/giờ theo IP (đủ cho ~20 lần sync/giờ). Có key (1000/ngày): đọc 500 game đầu bảng thay vì 200 và `/games/{id}` của 40 game đầu.
+- **`sourcePriority`** của Roblox: `ccucheck, search, details, explore, rotrends, gamedata, creatorexchange`.
+- **Bảng riêng `roblox_ids(ref, universe_id)`** (module tạo trong `migrate`): `ref` là place id hoặc `gamedata:<slug>`. Các site ngoài chỉ có place id hoặc slug, còn id của game trong `games` là universe id. API `apis.roblox.com/universes/v1/places/<id>/universe` chỉ cho 60 lần/phút theo IP, nên mỗi lần sync tra tối đa 40 place mới (CCUCheck, game đông người trước) + 15 slug mới (gamedata); cặp id đã biết từ `games.url` của các nguồn khác được dùng lại. DB trống cần vài lần sync để phủ hết bảng xếp hạng.
+- **`src/lib/gamedata.js`** (dùng chung, module khác import được): `SITE`, `getPage(path, ms)`, `parseNum('45.8B')`, `parseRange('$980K–$7.4M') → [min, max]`, `parseChange('▼ 48%') → -48`, `text(html)`, `parseBoard(html) → [{ rank, slug, title, icon, src, note, cols: { <tiêu đề cột>: text } }]`, `parseGamePage(html) → { title, url, developer, platforms, players, boxes: { <nhãn>: { v, full } } }` (ném lỗi khi trang đổi cấu trúc). Module tự ánh xạ tiêu đề cột / nhãn sang chỉ số của mình.
+- robots.txt: gamedata.live cấm `/api/` và `/search` (không dùng); creatorexchange.io cho phép đúng `/api/v2/roblox/discover`; rotrends cho `*` truy cập, cấm bot huấn luyện AI; ccucheck.com là API công khai có tài liệu, yêu cầu User-Agent ghi tên ứng dụng.
+
 Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 1 bảng `games` chung và chưa làm bảng `game_links`, vì đổi cấu trúc đó làm thay đổi output API mà UI đang đọc. Có thể làm sau khi UI chuyển sang đọc `game_metrics`.
 
 ## Các bước
@@ -167,3 +196,4 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 - 15/12/2026 — Bước 5 xong. `public/sections.js` dựng mục store-switch, view và nạp `ui.script`/`ui.init` từ manifest (quy ước: module xuất `read*Params`, `reset*`, `load*`); `ui: null` dùng `generic-ui.js` (Roblox). `sync-ui.js` tạo ô chọn nền tảng và dòng lịch sử từ manifest; `STORE_NAME`/`STORE_LOGO` có fallback cho store lạ. `DEFAULT_SYNC_CFG` lấy từ registry (thêm `roblox: true` vào `/api/settings/sync`, snapshot chỉ đổi 1 dòng). Kiểm tra bằng trình duyệt headless trên DB tạm, không có lỗi console ở mọi mục.
 - 15/12/2026 — Bước 7 xong. Commit Roblox chỉ chạm `src/modules/roblox/**` + `tests/roblox.module.test.js` (G1 đạt). Nguồn `search` chạy được (455–461 game, có CCU, like, dislike); `explore` (bảng xếp hạng) và `details` (`games.roblox.com/v1/games` trả placeholder) đang hỏng phía Roblox nên báo lỗi rõ ràng, không ghi số giả. Manifest thêm cờ `games` để mục không phải game (Trends) không bị cộng vào "Số game".
 - 15/12/2026 — Merge `main` (e374803: AppstoreSpy, biểu đồ 12 tháng, list bằng SQL) vào nhánh này. AppstoreSpy nằm trọn trong `src/modules/mobile/`: fetcher `lib/appstorespy.js`; số doanh thu/lượt tải là nguồn ước lượng `estimates/appstorespy.js` (batch, ghi `game_metrics`); ba việc không khớp hợp đồng nguồn ước lượng nằm ở `sync.js`: mở rộng catalogue (tạo dòng `apps` mới, chạy ngay sau nguồn này để `app-ads` thấy các app đó), biểu đồ 12 tháng cho top game (cần cặp store + tín hiệu vừa tính → hook mới `sync.finish`), và credit trước/sau (`result.credits`, `options.source = 'spy'`). Route (`/api/apps/batch-monthly`, `spy-chart`, `/api/find` qua FTS, `/api/spy/credits`…) ở `routes.js`; list/sort/lọc bằng SQL, `apps_fts`, cache meta 15 giây ở `repo.js` + `index.js`. Lõi thêm 4 thứ không nhắc tên nền tảng: `sync.finish`, `sync.steps` dạng hàm, `cli` (`node src/sync.js --spy-catalogue`), `startupLog`. Khác `main`: `apps_fts` được `rebuild` 1 lần khi mới tạo (trên `main`, DB có sẵn dữ liệu tìm không ra app nào). So sánh server `main` và server sau merge trên 2 bản sao fixture: 188 request (181 GET) giống hệt, trừ `roblox: true` trong `/api/settings/sync`; test 22/22, snapshot đổi 8 endpoint mobile (list gọn hơn, thứ tự theo SQL, `pairedMobileGames`).
+- 15/12/2026 — Roblox thêm 4 nguồn (`ccucheck`, `rotrends`, `gamedata`, `creatorexchange`), mỗi nguồn 1 file; `src/lib/gamedata.js` là bộ đọc gamedata.live dùng chung. Lõi (không nhắc tên nền tảng): chọn giá trị theo ngày → kind → `sourcePriority`, sắp xếp cột khoảng theo `_max`, manifest thêm `metricLabels`. `generic-ui.js`: tooltip nguồn ở mỗi ô, tên nguồn dưới số ước lượng, khoảng `min–max`, mục "So sánh nguồn" trong ngăn chi tiết (giá trị, loại, ngày, link từng nguồn). Sync thật trên DB tạm: lần 1 (DB trống) 5/7 nguồn ok, 588 game, 104 game có ≥ 2 nguồn; lần 2: 787 game, 266 game có ≥ 2 nguồn (CCUCheck 299, gamedata 109). Test 29/29, snapshot API không đổi.

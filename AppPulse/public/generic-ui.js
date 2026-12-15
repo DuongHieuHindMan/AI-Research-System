@@ -2,13 +2,33 @@
 // paging, and a detail panel (latest metrics + a small history per metric). Data: GET /api/<api>, GET /api/<api>/:id.
 import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, toast } from './ui.js';
 
-// kind 'estimate' is marked with "~" (italic), 'rank' reads #n, anything else is a plain compact figure.
+const KIND = {
+  exact: ['Chính xác', 'badge-ok'], estimate: ['Ước lượng', 'badge-warn'], rank: ['Hạng', 'badge-neutral'], band: ['Khoảng', 'badge-warn'],
+};
+const isGuess = m => m.kind === 'estimate' || m.kind === 'band';
+
+// kind 'estimate' is marked with "~" (italic), a folded band reads min–max, 'rank' reads #n, anything else is a plain compact figure.
 export function formatMetric(m) {
   if (!m || m.value == null) return NIL;
   if (m.kind === 'rank') return `#${esc(m.value)}`;
+  if (m.hi != null) return `<i class="metric-estimate">${compact(m.lo)}–${compact(m.hi)}</i>`;
   const text = compact(m.value);
-  return m.kind === 'estimate' ? `<i class="metric-estimate" title="Ước tính">~${text}</i>` : text;
+  return m.kind === 'estimate' ? `<i class="metric-estimate">~${text}</i>` : text;
 }
+
+// A band is stored as two metrics of kind 'band', <base>_min and <base>_max, from one source: fold each pair into one
+// row { metric: <base>, lo, hi } so a column (or a label) names the base. Rows: [{ metric, value, kind, source, day }].
+export function foldBands(rows) {
+  const by = new Map(rows.map(r => [`${r.metric}|${r.source}`, r]));
+  return rows.flatMap(r => {
+    if (r.kind !== 'band') return [r];
+    const base = r.metric.replace(/_min$/, '');
+    const hi = by.get(`${base}_max|${r.source}`);
+    return base !== r.metric && hi ? [{ ...r, metric: base, lo: r.value, hi: hi.value }] : [];
+  });
+}
+// A game's chosen metrics { metric: { value, kind, source, day } } -> the same shape with bands folded.
+const folded = metrics => Object.fromEntries(foldBands(Object.entries(metrics ?? {}).map(([metric, m]) => ({ ...m, metric }))).map(r => [r.metric, r]));
 
 // Inline SVG line through one metric's history, oldest first.
 function sparkline(points) {
@@ -29,6 +49,14 @@ export function createGenericUi(p) {
   const columns = p.columns ?? [];
   const defaultSort = columns[0]?.metric ?? '';
   const defaultDir = metric => (/rank/.test(metric) ? 'asc' : 'desc');
+  // An unfolded band end (history) borrows its base metric's name.
+  const label = m => columns.find(c => c.metric === m)?.label ?? p.metricLabels?.[m]
+    ?? (/_(min|max)$/.test(m) ? `${label(m.replace(/_(min|max)$/, ''))} · ${m.endsWith('_min') ? 'thấp nhất' : 'cao nhất'}` : m);
+  const sourceLabel = id => p.sources?.find(s => s.id === id)?.label ?? id;
+  // Every figure says where it comes from; an estimate also shows its source next to the number.
+  const cell = m => (m
+    ? `<td class="num" title="Nguồn: ${esc(sourceLabel(m.source))} · ${esc(m.day)}${isGuess(m) ? ' · ước lượng của bên thứ ba, chỉ để tham khảo' : ''}">${formatMetric(m)}${isGuess(m) ? `<small class="metric-src">${esc(sourceLabel(m.source))}</small>` : ''}</td>`
+    : `<td class="num">${NIL}</td>`);
   const state = { q: '', sort: defaultSort, dir: defaultDir(defaultSort), page: 1, reqId: 0, current: null };
   let reload = () => {};
   let bar;
@@ -66,7 +94,7 @@ export function createGenericUi(p) {
 
   const tableHtml = rows => `<table class="data-table signal-table steam-table">
     <thead><tr><th scope="col"><span>Game</span></th><th scope="col"><span>Thể loại</span></th>${columns.map(sortTh).join('')}</tr></thead>
-    <tbody>${rows.map(g => `<tr data-href="#${p.id}=${encodeURIComponent(g.id)}">
+    <tbody>${rows.map(g => ({ ...g, metrics: folded(g.metrics) })).map(g => `<tr data-href="#${p.id}=${encodeURIComponent(g.id)}">
       <td><div class="game">
         ${iconHtml(g)}
         <div class="game-text">
@@ -75,7 +103,7 @@ export function createGenericUi(p) {
         </div>
       </div></td>
       <td>${g.genre ? esc(g.genre) : NIL}</td>
-      ${columns.map(c => `<td class="num">${formatMetric(g.metrics?.[c.metric])}</td>`).join('')}
+      ${columns.map(c => cell(g.metrics[c.metric])).join('')}
     </tr>`).join('')}</tbody></table>`;
 
   function renderBar(total) {
@@ -112,14 +140,31 @@ export function createGenericUi(p) {
     }
   }
 
-  function historyHtml(history) {
-    const byMetric = Map.groupBy(history ?? [], h => h.metric);
-    const label = m => columns.find(c => c.metric === m)?.label ?? m;
+  // One line per metric, drawn from the source the list shows for it: mixing sources would zigzag between their figures.
+  function historyHtml(g) {
+    const byMetric = Map.groupBy((g.history ?? []).filter(h => h.source === g.metrics?.[h.metric]?.source), h => h.metric);
     return [...byMetric].map(([metric, list]) => {
       const points = list.toSorted((a, b) => (a.day < b.day ? -1 : 1));
       const last = points.at(-1);
       return `<tr><td>${esc(label(metric))}</td><td class="sparkline">${sparkline(points)}</td><td class="num">${points.length} ngày</td><td class="num">${formatMetric(last)}</td><td>${esc(last.day)}</td></tr>`;
     }).join('');
+  }
+
+  // Every metric as each source reports it (newest value per source), with a link to that source's page for the game.
+  function compareHtml(g) {
+    const latest = new Map();
+    for (const h of g.history ?? []) if (!(latest.get(`${h.metric}|${h.source}`)?.day > h.day)) latest.set(`${h.metric}|${h.source}`, h);
+    const order = m => { const i = columns.findIndex(c => c.metric === m); return i < 0 ? columns.length : i; };
+    const rows = foldBands([...latest.values()]).sort((a, b) => order(a.metric) - order(b.metric) || label(a.metric).localeCompare(label(b.metric)) || sourceLabel(a.source).localeCompare(sourceLabel(b.source)));
+    if (!rows.length) return '';
+    const source = h => {
+      const url = safeUrl(g.extra?.links?.[h.source]);
+      return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(sourceLabel(h.source))}${icon('external')}</a>` : esc(sourceLabel(h.source));
+    };
+    return `<details class="panel section" open><summary>So sánh nguồn</summary><table class="mini-table compare-table">
+      <thead><tr><th scope="col">Chỉ số</th><th scope="col">Nguồn</th><th scope="col" class="num">Giá trị</th><th scope="col">Loại</th><th scope="col">Ngày</th></tr></thead>
+      <tbody>${rows.map((h, i) => `<tr><td>${rows[i - 1]?.metric === h.metric ? '' : esc(label(h.metric))}</td><td>${source(h)}</td><td class="num">${formatMetric(h)}</td><td><span class="badge ${KIND[h.kind]?.[1] ?? 'badge-neutral'}">${esc(KIND[h.kind]?.[0] ?? h.kind)}</span></td><td>${esc(h.day)}</td></tr>`).join('')}</tbody></table>
+      ${rows.some(isGuess) ? `<p class="hint panel-note">Số có nhãn Ước lượng hoặc Khoảng (doanh thu, thời gian chơi, người chơi theo thiết bị…) là ước tính của bên thứ ba, chỉ để tham khảo: ${esc(p.label)} không công bố các số này cho từng game.</p>` : ''}</details>`;
   }
 
   async function open(id) {
@@ -132,9 +177,8 @@ export function createGenericUi(p) {
     try {
       const g = await api(`/api/${p.api}/${encodeURIComponent(id)}`);
       if (state.current !== id) return;
-      const latest = Object.entries(g.metrics ?? {});
-      const label = m => columns.find(c => c.metric === m)?.label ?? m;
-      const hist = historyHtml(g.history);
+      const latest = Object.entries(folded(g.metrics));
+      const hist = historyHtml(g);
       drawerBody.innerHTML = `
         <div class="detail-head"><div class="detail-main">
           <div class="detail-title-row">
@@ -144,8 +188,9 @@ export function createGenericUi(p) {
           <p class="detail-dev">${[g.developer, g.genre, g.released].filter(Boolean).map(esc).join(' · ')}</p>
           <div class="detail-links">${safeUrl(g.url) ? `<a href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener noreferrer">Mở trên ${esc(p.label)}${icon('external')}</a>` : ''}</div>
         </div></div>
-        <div class="kpis">${latest.map(([m, v]) => `<div class="kpi"><div class="kpi-label">${esc(label(m))}</div><div class="kpi-value">${formatMetric(v)}</div><div class="kpi-note">${esc(v.source ?? '')} · ${esc(v.day ?? '')}</div></div>`).join('') || '<p class="hint">Chưa có số liệu.</p>'}</div>
-        ${hist ? `<details class="panel section" open><summary>Lịch sử</summary><table class="mini-table"><tbody>${hist}</tbody></table></details>` : ''}`;
+        <div class="kpis">${latest.map(([m, v]) => `<div class="kpi"><div class="kpi-label">${esc(label(m))}</div><div class="kpi-value">${formatMetric(v)}</div><div class="kpi-note">${esc(sourceLabel(v.source ?? ''))} · ${esc(v.day ?? '')}</div></div>`).join('') || '<p class="hint">Chưa có số liệu.</p>'}</div>
+        ${hist ? `<details class="panel section" open><summary>Lịch sử</summary><table class="mini-table"><tbody>${hist}</tbody></table></details>` : ''}
+        ${compareHtml(g)}`;
       $('#drawerTitle')?.focus();
     } catch (err) {
       if (state.current !== id) return;

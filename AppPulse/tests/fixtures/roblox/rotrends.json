@@ -1,0 +1,74 @@
+{
+ "success": true,
+ "message": "",
+ "data": {
+  "games": [
+   {
+    "game_id": 10774764208,
+    "place_id": 127888232241302,
+    "game_name": "Anime Pixel Legends",
+    "icon_url": "https://tr.rbxcdn.com/180DAY-15105051c95cacac7c0221159df255e3/150/150/Image/Webp/noFilter",
+    "primary_genre": "RPG",
+    "creator_name": "FairsGames",
+    "created": "2026-11-05T05:55:17.950000Z",
+    "playing": 905184,
+    "earning_rank": 6,
+    "visits": 148811171,
+    "favorited_count": 110423,
+    "up_votes": 139214,
+    "down_votes": 9794,
+    "like_ratio": 0.934272,
+    "est_avg_session_duration_naive": 4261.40387
+   },
+   {
+    "game_id": 10563114921,
+    "place_id": 107778070777162,
+    "game_name": "Steal An Egg",
+    "icon_url": "https://tr.rbxcdn.com/180DAY-c8eba3f48a5c9434e9f4496871f6445b/150/150/Image/Webp/noFilter",
+    "primary_genre": "Simulation",
+    "creator_name": "and Collect Rare Pets",
+    "created": "2026-07-25T07:50:51.492000Z",
+    "playing": 574252,
+    "earning_rank": 4,
+    "visits": 13255863978,
+    "favorited_count": 11081213,
+    "up_votes": 4534237,
+    "down_votes": 440421,
+    "like_ratio": 0.9114671,
+    "est_avg_session_duration_naive": 1058.818451
+   },
+   {
+    "game_id": 383310974,
+    "place_id": 920587237,
+    "game_name": "[✏️2D TUESDAY] Adopt Me!",
+    "icon_url": "https://tr.rbxcdn.com/180DAY-c8b47b2a1e1cc8a405615b21976e7717/150/150/Image/Webp/noFilter",
+    "primary_genre": "Roleplay & Avatar Sim",
+    "creator_name": "Uplift Games",
+    "created": "2017-07-14T19:26:21.347000Z",
+    "playing": 272404,
+    "earning_rank": 2,
+    "visits": 45821927465,
+    "favorited_count": 30010902,
+    "up_votes": 9715856,
+    "down_votes": 1519643,
+    "like_ratio": 0.8647463,
+    "est_avg_session_duration_naive": 2982.313938
+   }
+  ],
+  "aggregate": {
+   "playing_total": 16466367,
+   "visits_total": 2127449267395,
+   "favorited_count_total": 16619253904,
+   "up_votes_total": null,
+   "down_votes_total": null,
+   "playing_avg": null,
+   "visits_avg": null,
+   "favorited_count_avg": null,
+   "up_votes_avg": null,
+   "down_votes_avg": null,
+   "like_ratio_avg": null,
+   "est_avg_session_duration_naive_avg": null
+  },
+  "total_count": 383433
+ }
+}
