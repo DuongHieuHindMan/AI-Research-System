@@ -8,10 +8,11 @@
     "start": "node server.js",
     "sync": "node src/sync.js --run --clear-mock",
     "sync:free": "node src/sync.js --free-only",
-    "seed": "node src/seed.js --force"
+    "seed": "node src/seed.js --force",
+    "test": "node --test tests/",
+    "fixture": "node tests/make-fixture.js"
   },
   "engines": {
     "node": ">=22.5.0"
   }
 }
-

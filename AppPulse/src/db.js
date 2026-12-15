@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = path.join(__dirname, '..', 'data');
+// APPPULSE_DATA_DIR lets tests run against a throwaway copy instead of the live DB
+export const DATA_DIR = process.env.APPPULSE_DATA_DIR || path.join(__dirname, '..', 'data');
 export const DB_PATH = path.join(DATA_DIR, 'apppulse.db');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
