@@ -50,7 +50,8 @@ export function parseBoard(html) {
     const slug = tr.match(/href="\/game\/([^"/?#]+)"/)?.[1];
     const title = text(tr.match(/<span class="t">([\s\S]*?)<\/span>/)?.[1]);
     if (!slug || !title) continue;
-    const cells = [...tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(m => text(m[1]));
+    // Adjacent elements in a cell become separate words: '<b>66K–250K</b><span>41,532 on Steam</span>' -> '66K–250K 41,532 on Steam'.
+    const cells = [...tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(m => text(m[1].replace(/></g, '> <')));
     rows.push({
       rank: parseNum(cells[0]), slug, title,
       icon: tr.match(/<img src="(https:\/\/[^"]+)"/)?.[1] ?? null,
@@ -63,18 +64,21 @@ export function parseBoard(html) {
 }
 
 /**
- * A /game/<slug> page -> { title, url, developer, platforms, players, boxes }.
- * `url` is the game's page on its own store, `players` the live count, `boxes` every labelled figure on the page as
+ * A /game/<slug> page -> { title, url, developer, released, platforms, players, twitch, boxes }.
+ * `url` is the game's page on its own store (null for a game no store counts), `players` the live count, `twitch` the
+ * Twitch viewers shown instead when the page is an estimate only, `boxes` every labelled figure on the page as
  * { [label]: { v, full } }: `v` is the headline text ('46B', '$980K–$7.4M', '150K–200K'), `full` the unrounded number
  * printed under it when there is one ('45,821,898,024'). Throws when the page is not the layout this reader knows.
  */
 export function parseGamePage(html) {
   const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map(m => { try { return JSON.parse(m[1]); } catch { return null; } }).find(o => o?.['@type'] === 'VideoGame');
-  const players = parseNum(html.match(/<p class="value"[^>]*>([\d,]+)<\/p>/)?.[1]);
+  // A game no store counts shows Twitch viewers in the same big-number slot: that is `twitch`, never `players`.
+  const twitch = parseNum(html.match(/<p class="label">Twitch right now<\/p>\s*<p class="value"[^>]*>([\d,]+)<\/p>/)?.[1]);
+  const players = twitch == null ? parseNum(html.match(/<p class="value"[^>]*>([\d,]+)<\/p>/)?.[1]) : null;
   const boxes = {};
   for (const m of html.matchAll(/<p class="k">([\s\S]*?)<\/p>\s*<p class="v[^"]*">([\s\S]*?)<\/p>\s*<p class="s">([\s\S]*?)<\/p>/g)) boxes[text(m[1])] = { v: text(m[2]), full: m[3].match(/<span>([\d,]+)<\/span>/)?.[1] ?? null };
-  for (const m of html.matchAll(/<span class="pl">([^<]+)<\/span>[\s\S]*?<span class="pv"><b[^>]*>([^<]*)<\/b>/g)) boxes[text(m[1])] = { v: text(m[2]), full: null };
-  if (!ld?.url || players == null || !Object.keys(boxes).length) throw new Error('gamedata.live: trang game đổi cấu trúc (thiếu dữ liệu VideoGame, số người chơi hoặc các ô số liệu)');
-  return { title: ld.name ?? null, url: ld.url, developer: ld.author?.name ?? null, platforms: ld.gamePlatform ?? [], players, boxes };
+  for (const m of html.matchAll(/<span class="pl">(?:<a[^>]*>)?([^<]+)(?:<\/a>)?<\/span>[\s\S]*?<span class="pv"><b[^>]*>([^<]*)<\/b>/g)) boxes[text(m[1])] = { v: text(m[2]), full: null };
+  if (!ld || (players == null && twitch == null) || !Object.keys(boxes).length) throw new Error('gamedata.live: trang game đổi cấu trúc (thiếu dữ liệu VideoGame, số người chơi hoặc các ô số liệu)');
+  return { title: ld.name ?? null, url: ld.url ?? null, developer: ld.author?.name ?? null, released: ld.datePublished ?? null, platforms: ld.gamePlatform ?? [], players, twitch, boxes };
 }

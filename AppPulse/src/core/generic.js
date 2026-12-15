@@ -37,7 +37,7 @@ const KIND_ORDER = { exact: 0, rank: 1, estimate: 2, band: 3 };
 
 // The value shown for every metric of a game when several sources report it: newest day, then kind
 // (exact > rank > estimate > band), then the platform's optional `sourcePriority` list, then source id.
-function latestMetrics(p, ids = null) {
+export function latestMetrics(p, ids = null) {
   const pri = s => { const i = (p.sourcePriority ?? []).indexOf(s); return i < 0 ? 1e9 : i; };
   const rows = db.prepare('SELECT game_id, metric, value, kind, source, day FROM game_metrics WHERE platform = ?').all(p.id);
   rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
@@ -71,6 +71,7 @@ export function listGeneric(p, params) {
   if (q) rows = rows.filter(g => `${g.title} ${g.developer ?? ''}`.toLowerCase().includes(q));
   // A band has no single value: a column naming its base (<metric>_min / <metric>_max) sorts by the upper end.
   const key = g => (g.metrics[sort] ?? g.metrics[`${sort}_max`])?.value ?? g[sort] ?? null;
+  if (params.get('has')) rows = rows.filter(g => key(g) != null);   // has=1: only games that report the sorted metric
   rows.sort((a, b) => {
     const va = key(a), vb = key(b);
     if (va == null) return vb == null ? 0 : 1;   // missing values always last

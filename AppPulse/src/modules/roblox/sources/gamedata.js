@@ -32,7 +32,7 @@ export const earningsMetrics = row => [
 
 /** Parsed game page -> { placeId, developer, metrics }; throws when it is not a Roblox game or the known boxes are gone. */
 export function pageMetrics(page) {
-  const placeId = page.url.match(/^https:\/\/www\.roblox\.com\/games\/(\d+)/)?.[1];
+  const placeId = page.url?.match(/^https:\/\/www\.roblox\.com\/games\/(\d+)/)?.[1];
   if (!placeId || !page.boxes['24-hour peak']) throw new Error('gamedata.live: trang game đổi cấu trúc (thiếu link Roblox hoặc ô "24-hour peak")');
   const box = label => page.boxes[label] ?? {};
   return {

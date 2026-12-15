@@ -42,6 +42,25 @@ function sparkline(points) {
 // No icon (Roblox search rows have none): an empty tile, not a broken image.
 const iconHtml = g => (safeUrl(g.icon) ? `<img class="game-icon" src="${esc(safeUrl(g.icon))}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">` : '<span class="game-icon"></span>');
 
+// The per-source table of a game detail: every metric as each source reports it (newest value per source), its kind,
+// day and a link to that source's page for the game. g: { history: [{ metric, value, kind, source, day }], extra: { links } }.
+// opts: label(metric) and sourceLabel(sourceId) name things, order(metric) sorts the metrics (default: by label),
+// title heads the section, note is the HTML shown under the table.
+export function compareSection(g, { label, sourceLabel, order = () => 0, title = 'So sánh nguồn', note = '' }) {
+  const latest = new Map();
+  for (const h of g.history ?? []) if (!(latest.get(`${h.metric}|${h.source}`)?.day > h.day)) latest.set(`${h.metric}|${h.source}`, h);
+  const rows = foldBands([...latest.values()]).sort((a, b) => order(a.metric) - order(b.metric) || label(a.metric).localeCompare(label(b.metric)) || sourceLabel(a.source).localeCompare(sourceLabel(b.source)));
+  if (!rows.length) return '';
+  const source = h => {
+    const url = safeUrl(g.extra?.links?.[h.source]);
+    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(sourceLabel(h.source))}${icon('external')}</a>` : esc(sourceLabel(h.source));
+  };
+  return `<details class="panel section" open><summary>${esc(title)}</summary><table class="mini-table compare-table">
+    <thead><tr><th scope="col">Chỉ số</th><th scope="col">Nguồn</th><th scope="col" class="num">Giá trị</th><th scope="col">Loại</th><th scope="col">Ngày</th></tr></thead>
+    <tbody>${rows.map((h, i) => `<tr><td>${rows[i - 1]?.metric === h.metric ? '' : esc(label(h.metric))}</td><td>${source(h)}</td><td class="num">${formatMetric(h)}</td><td><span class="badge ${KIND[h.kind]?.[1] ?? 'badge-neutral'}">${esc(KIND[h.kind]?.[0] ?? h.kind)}</span></td><td>${esc(h.day)}</td></tr>`).join('')}</tbody></table>
+    ${note ? `<p class="hint panel-note">${note}</p>` : ''}</details>`;
+}
+
 export function createGenericUi(p) {
   const view = $(`#${p.id}View`);
   const dialog = $('#drawer');
@@ -150,22 +169,11 @@ export function createGenericUi(p) {
     }).join('');
   }
 
-  // Every metric as each source reports it (newest value per source), with a link to that source's page for the game.
-  function compareHtml(g) {
-    const latest = new Map();
-    for (const h of g.history ?? []) if (!(latest.get(`${h.metric}|${h.source}`)?.day > h.day)) latest.set(`${h.metric}|${h.source}`, h);
-    const order = m => { const i = columns.findIndex(c => c.metric === m); return i < 0 ? columns.length : i; };
-    const rows = foldBands([...latest.values()]).sort((a, b) => order(a.metric) - order(b.metric) || label(a.metric).localeCompare(label(b.metric)) || sourceLabel(a.source).localeCompare(sourceLabel(b.source)));
-    if (!rows.length) return '';
-    const source = h => {
-      const url = safeUrl(g.extra?.links?.[h.source]);
-      return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(sourceLabel(h.source))}${icon('external')}</a>` : esc(sourceLabel(h.source));
-    };
-    return `<details class="panel section" open><summary>So sánh nguồn</summary><table class="mini-table compare-table">
-      <thead><tr><th scope="col">Chỉ số</th><th scope="col">Nguồn</th><th scope="col" class="num">Giá trị</th><th scope="col">Loại</th><th scope="col">Ngày</th></tr></thead>
-      <tbody>${rows.map((h, i) => `<tr><td>${rows[i - 1]?.metric === h.metric ? '' : esc(label(h.metric))}</td><td>${source(h)}</td><td class="num">${formatMetric(h)}</td><td><span class="badge ${KIND[h.kind]?.[1] ?? 'badge-neutral'}">${esc(KIND[h.kind]?.[0] ?? h.kind)}</span></td><td>${esc(h.day)}</td></tr>`).join('')}</tbody></table>
-      ${rows.some(isGuess) ? `<p class="hint panel-note">Số có nhãn Ước lượng hoặc Khoảng (doanh thu, thời gian chơi, người chơi theo thiết bị…) là ước tính của bên thứ ba, chỉ để tham khảo: ${esc(p.label)} không công bố các số này cho từng game.</p>` : ''}</details>`;
-  }
+  const compareHtml = g => compareSection(g, {
+    label, sourceLabel,
+    order: m => { const i = columns.findIndex(c => c.metric === m); return i < 0 ? columns.length : i; },
+    note: (g.history ?? []).some(isGuess) ? `Số có nhãn Ước lượng hoặc Khoảng (doanh thu, thời gian chơi, người chơi theo thiết bị…) là ước tính của bên thứ ba, chỉ để tham khảo: ${esc(p.label)} không công bố các số này cho từng game.` : '',
+  });
 
   async function open(id) {
     state.current = id;

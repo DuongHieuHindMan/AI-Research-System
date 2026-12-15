@@ -1,0 +1,96 @@
+{
+ "hits": [
+  {
+   "title": "Pokémon™ Pokopia",
+   "urlKey": "pokemon-pokopia-switch-2",
+   "releaseDate": "2026-03-05T00:00:00.000Z",
+   "price": {
+    "finalPrice": 69.99,
+    "regPrice": 69.99,
+    "discounted": false,
+    "salePrice": null,
+    "amountOff": null,
+    "percentOff": null
+   },
+   "softwarePublisher": "Nintendo",
+   "softwareDeveloper": null,
+   "gameGenreLabels": [
+    "Simulation"
+   ],
+   "productImageSquare": "https://assets.nintendo.com/image/upload/q_auto/f_auto/store/software/switch2/70010000107421/3e3442e12f905ca139f79e4a8f2f4fd6549943948a33db05d22074b91c6a6c28",
+   "popularityRank": 4,
+   "trendingRank": 8,
+   "platform": "Nintendo Switch 2"
+  },
+  {
+   "title": "Mario Kart™ 8 Deluxe",
+   "urlKey": "mario-kart-8-deluxe-switch",
+   "releaseDate": "2017-04-28T00:00:00.000Z",
+   "price": {
+    "finalPrice": 59.99,
+    "regPrice": 59.99,
+    "discounted": false,
+    "salePrice": null,
+    "amountOff": null,
+    "percentOff": null
+   },
+   "softwarePublisher": "Nintendo",
+   "softwareDeveloper": null,
+   "gameGenreLabels": [
+    "Party",
+    "Racing"
+   ],
+   "productImageSquare": "https://assets.nintendo.com/image/fetch/q_auto/f_auto/https://atum-img-lp1.cdn.nintendo.net/i/c/b0206a8aba7d4b30ae6a1da26736a013_1024",
+   "popularityRank": 8,
+   "trendingRank": 11,
+   "platform": "Nintendo Switch"
+  },
+  {
+   "title": "Minecraft",
+   "urlKey": "minecraft-switch",
+   "releaseDate": "2018-06-20T00:00:00.000Z",
+   "price": {
+    "finalPrice": 29.99,
+    "regPrice": 29.99,
+    "discounted": false,
+    "salePrice": null,
+    "amountOff": null,
+    "percentOff": null
+   },
+   "softwarePublisher": "Mojang",
+   "softwareDeveloper": null,
+   "gameGenreLabels": [
+    "Action",
+    "Simulation"
+   ],
+   "productImageSquare": "https://assets.nintendo.com/image/fetch/q_auto/f_auto/https://atum-img-lp1.cdn.nintendo.net/i/c/4575cbdd9fdd411c9bd7e705cb97232a_1024",
+   "popularityRank": 7,
+   "trendingRank": 4,
+   "platform": "Nintendo Switch"
+  },
+  {
+   "title": "Minecraft",
+   "urlKey": "minecraft-switch-2",
+   "releaseDate": "2026-10-27T00:00:00.000Z",
+   "price": {
+    "finalPrice": 29.99,
+    "regPrice": 29.99,
+    "discounted": false,
+    "salePrice": null,
+    "amountOff": null,
+    "percentOff": null
+   },
+   "softwarePublisher": "Mojang",
+   "softwareDeveloper": null,
+   "gameGenreLabels": [
+    "Action",
+    "Simulation"
+   ],
+   "productImageSquare": "https://assets.nintendo.com/image/upload/q_auto/f_auto/store/software/switch2/70010000119400/63b7bf23f4770c88042bd79120f18ce6f139f49ab3ab9a0ee105f5e9e4467d62",
+   "popularityRank": 71,
+   "trendingRank": 9,
+   "platform": "Nintendo Switch 2"
+  }
+ ],
+ "nbHits": 4
+}

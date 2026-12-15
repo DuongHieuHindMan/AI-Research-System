@@ -1,7 +1,13 @@
-// Console platform: PlayStation, Xbox, Nintendo Switch (see ./sources). Owns the console_games table.
+// Console platform: PlayStation, Xbox, Nintendo Switch (see ./sources). Owns the console_games table (store listings);
+// sources flagged `shared: true` are reference data (player estimates, published sales, official rank lists) kept in
+// the shared games + game_metrics tables, keyed by titleKey(title) so one game merges across sources.
 import { db, parseJson } from '../../db.js';
 import { listItem } from '../../core/list.js';
-import { getConsoleGame, listConsoleGames } from './repo.js';
+import { saveGeneric } from '../../core/generic.js';
+import { getConsoleGame, listConsoleGames, listPlayers, refDetail, storeEstimates } from './repo.js';
+
+const SUB_NAME = { ps: 'PlayStation', xbox: 'Xbox', switch: 'Switch' };
+const PS_LIST = { ps5: 'PS5', ps4: 'PS4', psvr2: 'PS VR2', f2p: 'Free-to-Play' };
 
 export default {
   id: 'console',
@@ -9,6 +15,24 @@ export default {
   order: 40,
   api: 'console',
   ui: { script: './console-ui.js', init: 'initConsole' },
+  // Which source the lists show when several report one metric on the same day with the same kind.
+  sourcePriority: ['nintendo-ir', 'psblog', 'xbox-mostplayed', 'nintendo-us', 'gamedata', 'rawg'],
+  // Names of the reference metrics (band metrics are named by their base: <base>_min / <base>_max).
+  metricLabels: {
+    ...Object.fromEntries(Object.entries(SUB_NAME).flatMap(([sub, name]) => [
+      [`players_now_${sub}`, `Đang chơi trên ${name} (ước lượng)`], [`rank_gamedata_${sub}`, `Hạng người chơi ${name} (gamedata.live)`],
+    ])),
+    players_now_all: 'Đang chơi trên mọi nền tảng (ước lượng)', change_7d_pct: 'Thay đổi 7 ngày (%)',
+    steam_ccu: 'Đang chơi trên Steam', players_all_devices: 'Đang chơi trên mọi thiết bị (Fortnite công bố)',
+    twitch_viewers: 'Người xem Twitch (tín hiệu xu hướng, không phải số người chơi)',
+    copies_sold: 'Số bản bán (ước lượng của bên phân tích)', copies_sold_steam: 'Số bản bán trên Steam (ước lượng)',
+    units_sold: 'Số bản bán trọn đời (Nintendo công bố)',
+    rank_eshop_us: 'Hạng phổ biến eShop Mỹ', rank_eshop_us_trending: 'Hạng xu hướng eShop Mỹ', price_eshop_us: 'Giá eShop Mỹ (USD)',
+    rank_xbox_most_played: 'Hạng Most played trên Xbox', metacritic: 'Metacritic',
+    ...Object.fromEntries(Object.entries(PS_LIST).flatMap(([k, name]) => [
+      [`rank_psstore_${k}_us`, `Hạng tải PS Store ${name} (Mỹ/Canada)`], [`rank_psstore_${k}_eu`, `Hạng tải PS Store ${name} (châu Âu)`],
+    ])),
+  },
 
   migrate(db) {
     db.exec(`
@@ -41,9 +65,10 @@ export default {
   },
 
   sync: {
-    label: 'Đồng bộ Console (PlayStation · Xbox · Nintendo Switch)',
-    // Replace only the sub-platforms whose source answered: a failed store keeps its previous rows.
-    save(results) {
+    label: 'Đồng bộ Console (PlayStation · Xbox · Nintendo Switch · số liệu tham khảo)',
+    // Store sources: replace only the sub-platforms whose source answered (a failed store keeps its previous rows).
+    // Reference sources (`shared`): upserted into games; the runner then writes their metrics to game_metrics.
+    save(results, ctx) {
       const nowIso = new Date().toISOString();
       const del = db.prepare('DELETE FROM console_games WHERE platform = ?');
       const ins = db.prepare(`
@@ -54,7 +79,7 @@ export default {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const r of results) {
-        if (r.error || !r.items.length) continue;
+        if (r.source.shared || r.error || !r.items.length) continue;
         for (const p of new Set(r.items.map(g => g.platform))) del.run(p);
         for (const g of r.items) {
           ins.run(
@@ -64,11 +89,14 @@ export default {
           );
         }
       }
+      const shared = results.filter(r => r.source.shared);
+      if (shared.length) saveGeneric(shared, ctx);
       return { report: results.map(r => ({ platform: r.source.label, count: r.items.length, error: r.error })) };
     },
   },
 
-  metricsOf(g) {
+  metricsOf(g, source) {
+    if (source?.shared) return []; // reference sources return their own metric rows
     const id = `${g.platform}:${g.id}`;
     return [
       ['rank', g.rank, 'rank'], ['price', g.price, 'exact'], ['base_price', g.base_price, 'exact'],
@@ -78,6 +106,13 @@ export default {
 
   routes: [
     { method: 'GET', path: /^\/api\/console$/, handler: ctx => ctx.json(listConsoleGames(ctx.searchParams)) },
+    // Reference data (games + game_metrics): top by estimated players, the estimate of each store row, one game's sources.
+    { method: 'GET', path: /^\/api\/console\/players$/, handler: ctx => ctx.json(listPlayers(ctx.platform, ctx.searchParams)) },
+    { method: 'GET', path: /^\/api\/console\/estimates$/, handler: ctx => ctx.json(storeEstimates(ctx.platform)) },
+    {
+      // 200 with { id: null } for a game no reference source knows: a 404 here would log an error for most store rows.
+      method: 'GET', path: /^\/api\/console\/ref$/, handler: ctx => ctx.json(refDetail(ctx.platform, ctx.searchParams)),
+    },
     {
       method: 'GET', path: /^\/api\/console\/(ps|xbox|nintendo)\/([^/]+)$/, handler: ctx => {
         const g = getConsoleGame(ctx.match[1], decodeURIComponent(ctx.match[2]));

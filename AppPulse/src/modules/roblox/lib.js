@@ -21,17 +21,8 @@ export async function getText(url, ms = 20000) {
 // 'Adopt Me!' and '[✏️2D TUESDAY] Adopt Me!' are the same game: drop bracketed event tags, emoji, punctuation, case.
 export const normTitle = s => String(s ?? '').toLowerCase().replace(/[[(][^\])]*[\])]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
 
-// What every source returns: items by id (a later call adds fields, a missing one never blanks an earlier one) + metric rows.
-export function collector() {
-  const items = new Map(), metrics = [];
-  const add = (id, metric, value, kind = 'exact') => { if (value != null && Number.isFinite(Number(value))) metrics.push({ game_id: id, metric, value: Number(value), kind }); };
-  return {
-    add,
-    item: it => items.set(it.id, { ...items.get(it.id), ...Object.fromEntries(Object.entries(it).filter(([, v]) => v != null)) }),
-    band: (id, metric, range) => { if (range) { add(id, `${metric}_min`, range[0], 'band'); add(id, `${metric}_max`, range[1], 'band'); } },
-    done: () => ({ items: [...items.values()], metrics }),
-  };
-}
+// What every source returns: items by id + metric rows (moved to src/lib so other modules' sources can use it).
+export { collector } from '../../lib/collector.js';
 
 // Module-owned cache of universe ids, so each is looked up once: `ref` is a Roblox place id, or '<site>:<slug>' for a
 // third-party page that only reveals the game's Roblox id on its own detail page.

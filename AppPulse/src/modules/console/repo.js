@@ -1,5 +1,42 @@
 // Console queries (moved from src/db.js listConsoleGames + the /api/console/:platform/:id handler).
 import { db, parseJson } from '../../db.js';
+import { detailGeneric, latestMetrics, listGeneric } from '../../core/generic.js';
+import { titleKey } from './util.js';
+
+// Store platform of a console_games row -> sub-platform in the reference metric names (players_now_<sub>...).
+const SUB = { ps: 'ps', xbox: 'xbox', nintendo: 'switch' };
+// What the UI needs to name a metric and its source.
+const naming = p => ({ labels: p.metricLabels ?? {}, sources: Object.fromEntries(p.sources.map(s => [s.id, s.label])) });
+
+/** Reference games ranked by estimated players on one sub-platform; `store` = '<platform>:<id>' of the store listing with the same title key, if any. */
+export function listPlayers(p, params) {
+  const sub = Object.values(SUB).includes(params.get('sub')) ? params.get('sub') : 'ps';
+  const out = listGeneric(p, new URLSearchParams({ sort: `players_now_${sub}`, dir: 'desc', has: '1', page_size: '50', page: params.get('page') ?? '1', q: params.get('q') ?? '' }));
+  const store = new Map();
+  for (const r of db.prepare('SELECT platform, id, title FROM console_games ORDER BY rank').all()) {
+    const key = titleKey(r.title);
+    if (SUB[r.platform] === sub && !store.has(key)) store.set(key, `${r.platform}:${r.id}`);
+  }
+  const counts = Object.fromEntries(Object.values(SUB).map(s => [s, 0]));
+  for (const m of latestMetrics(p).values()) for (const s of Object.keys(counts)) if (m[`players_now_${s}_max`]) counts[s]++;
+  return { ...out, sub, counts, ...naming(p), rows: out.rows.map(g => ({ ...g, store: store.get(g.id) ?? null })) };
+}
+
+/** { rows: { '<platform>:<id>': { id, lo, hi, source, day } } }: the player estimate of every store listing that has one. */
+export function storeEstimates(p) {
+  const metrics = latestMetrics(p), rows = {};
+  for (const r of db.prepare('SELECT platform, id, title FROM console_games').all()) {
+    const id = titleKey(r.title), m = metrics.get(id), base = `players_now_${SUB[r.platform]}`, hi = m?.[`${base}_max`];
+    if (hi) rows[`${r.platform}:${r.id}`] = { id, lo: m[`${base}_min`]?.value ?? null, hi: hi.value, source: hi.source, day: hi.day };
+  }
+  return { ...naming(p), rows };
+}
+
+/** One reference game by ?id=<title key> or ?title=<any spelling>: every metric of every source (history) + links; { id: null } when unknown. */
+export function refDetail(p, params) {
+  const d = detailGeneric(p, params.get('id') || titleKey(params.get('title')));
+  return { ...(d ?? { id: null, history: [] }), ...naming(p) };
+}
 
 export function listConsoleGames(params) {
   const platform = params.get('platform') || '';
