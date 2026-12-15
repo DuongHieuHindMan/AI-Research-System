@@ -119,6 +119,11 @@ const steam = {
 
   counts: () => ({ steam: db.prepare('SELECT COUNT(*) AS n FROM steam_games').get().n }),
 
+  // runRealSync --clear-mock: drop the seeded demo rows (mock screenshots) so only real Steam data remains.
+  clearMock() {
+    db.exec("DELETE FROM steam_games WHERE capsule LIKE '/media/shot/%'");
+  },
+
   linkMobile({ matchTitle }) {
     const upd = db.prepare('UPDATE steam_games SET mobiles_json = ? WHERE id = ?');
     for (const g of db.prepare('SELECT id, title FROM steam_games').all()) {

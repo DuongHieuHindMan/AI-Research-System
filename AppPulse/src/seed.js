@@ -838,6 +838,8 @@ export function seedDatabase(force = false) {
 }
 
 if (process.argv.includes('--force')) {
+  // Module tables (minigames, steam_games…) are created by the platform registry.
+  await (await import('./core/registry.js')).loadPlatforms();
   seedDatabase(true);
   console.log('Reseeded SQLite database successfully.');
 }

@@ -97,6 +97,11 @@ export function genericRoutes(p) {
   ];
 }
 
+export function genericCounts(p) {
+  const n = db.prepare('SELECT COUNT(*) AS n FROM games WHERE platform = ?').get(p.id).n;
+  return n ? { [p.id]: n } : {};
+}
+
 export function genericListItems(p) {
   const metrics = latestMetrics(p.id);
   return db.prepare('SELECT * FROM games WHERE platform = ?').all(p.id).map(r => {

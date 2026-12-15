@@ -1,6 +1,6 @@
 // Cross-platform pieces: the "Tất cả game" rows and the /api/meta counts, collected from every module.
 import { platforms } from './registry.js';
-import { genericListItems } from './generic.js';
+import { genericCounts, genericListItems } from './generic.js';
 
 // Every field the mobile list renders; platforms override only what they know.
 const LIST_DEFAULTS = {
@@ -25,8 +25,9 @@ export function collectCounts(excludeId) {
   const counts = {};
   let games = 0;
   for (const p of platforms()) {
-    if (p.id === excludeId || !p.counts) continue;
-    const c = p.counts();
+    if (p.id === excludeId) continue;
+    // Platforms on the shared games table get a count by default, once they hold any rows.
+    const c = p.counts ? p.counts() : (p.sync?.save ? {} : genericCounts(p));
     Object.assign(counts, c);
     for (const k of p.gameCountKeys ?? Object.keys(c)) games += c[k] ?? 0;
   }

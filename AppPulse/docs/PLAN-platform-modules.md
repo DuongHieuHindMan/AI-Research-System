@@ -77,10 +77,10 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 | Bước | Việc | Trạng thái |
 |---|---|---|
 | 0 | Sao lưu DB, gỡ DB khỏi git, fixture đã xóa dữ liệu cá nhân, test snapshot API | ✅ |
-| 1 | Lõi: registry, schema chung, sync-runner, router, manifest; `runFreeSourcesSync` lặp qua registry | ⬜ |
-| 2 | Module mẫu: Web Game (sửa lỗi xóa nhầm khi 1 portal lỗi) | ⬜ |
-| 3 | Chuyển Steam, Console, Trends, Mini-game sang module | ⬜ |
-| 4 | `listExtraPlatformGames`, `getMeta`, ghép mobile → gọi qua registry; xóa code cũ trong `db.js`, `sync.js`, `server.js` | ⬜ |
+| 1 | Lõi: registry, schema chung, sync-runner, router, manifest; `runFreeSourcesSync` lặp qua registry | ✅ |
+| 2 | Module mẫu: Web Game (sửa lỗi xóa nhầm khi 1 portal lỗi) | ✅ |
+| 3 | Chuyển Steam, Console, Trends, Mini-game sang module | ✅ |
+| 4 | `listExtraPlatformGames`, `getMeta`, ghép mobile → gọi qua registry; xóa code cũ trong `db.js`, `sync.js`, `server.js` | ✅ |
 | 5 | Frontend đọc `/api/platforms`; `generic-ui.js` | ⬜ |
 | 6 | Mobile thành module; nguồn ước lượng (Sensor Tower, AppMagic…) thành adapter, ghi `game_metrics` | ⬜ |
 | 7 | Nghiệm thu: thêm Roblox chỉ trong `src/modules/roblox/` | ⬜ |
@@ -96,3 +96,4 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 ## Nhật ký
 
 - 15/12/2026 — Bước 0 xong. Snapshot 29 endpoint GET, chạy 2 lần liên tiếp cho kết quả giống nhau. Khóa `telegram` trong settings chỉ là cấu hình bật/tắt (`ready`, `kinds`), không phải token.
+- 15/12/2026 — Bước 1–4 xong. 5 module (`web`, `steam`, `console`, `trends`, `mini`), 11 nguồn. Đã xóa `src/sources/{steam,minigames,webgames,console,trends}.js`, các hàm `list*` và DDL tương ứng trong `db.js`, các route cũ trong `server.js`, `sync*Source()` trong `sync.js`. Sync miễn phí thật (mạng) trên DB trống: 11/11 nguồn ok, ghi 1,500+ dòng `game_metrics`. Hook mới ngoài kế hoạch: `clearMock()` (Steam xóa dòng demo khi `--clear-mock`). Nền tảng dùng bảng chung chỉ được đếm trong `/api/meta` khi đã có dữ liệu.

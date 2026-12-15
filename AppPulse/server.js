@@ -13,14 +13,9 @@ import {
   getMeta,
   getSetting,
   listApps,
-  listConsoleGames,
   listLinked,
-  listMinigames,
   listSignals,
-  listSteam,
-  listTrends,
   listWaves,
-  listWebGames,
   parseJson,
   rowToApp,
   setSetting,
@@ -42,7 +37,6 @@ import { rebuildPairsSignalsWavesAndLinks, runFreeSourcesSync, runRealSync, sync
 import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './src/sources/appstore.js';
 import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
 import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
-import { fetchSteamDetail } from './src/sources/steam.js';
 import { loadPlatforms } from './src/core/registry.js';
 import { dispatchPlatformRoute, manifest } from './src/core/router.js';
 
@@ -552,88 +546,11 @@ async function handleApi(req, res, urlObj, auth) {
   const json = (body, status = 200) => sendJson(res, body, status);
   if (await dispatchPlatformRoute({ req, res, pathname, method, searchParams, auth, userEmail, isOwner, isAdmin, readBody: () => readBody(req), json })) return;
 
-  // Mini-games & Steam (read allowed for all authorized users)
-  if (pathname === '/api/minigames' && method === 'GET') return sendJson(res, listMinigames(searchParams, userEmail));
-  const miniMatch = pathname.match(/^\/api\/minigames\/(wx|dy)\/([^/]+)(?:\/(ios|unmatch))?$/);
-  if (miniMatch) {
-    const [, platform, rawId, sub] = miniMatch;
-    const id = decodeURIComponent(rawId);
-    const row = db.prepare('SELECT * FROM minigames WHERE platform = ? AND id = ?').get(platform, id);
-    if (!row) return sendJson(res, { error: 'Không tìm thấy mini-game' }, 404);
-    if (sub === 'ios') return sendJson(res, { ios: parseJson(row.ios_detail_json, null) });
-    if (sub === 'unmatch' && method === 'POST') {
-      if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép sửa ghép cặp' }, 403);
-      const { store, id: appId } = await readBody(req);
-      const listings = parseJson(row.listings_json, []).filter(l => !(l.store === store && l.id === appId));
-      db.prepare('INSERT OR IGNORE INTO minigame_unmatches (platform, mini_id, store, app_id) VALUES (?, ?, ?, ?)').run(platform, id, store, appId);
-      db.prepare('UPDATE minigames SET listings_json = ? WHERE platform = ? AND id = ?').run(JSON.stringify(listings), platform, id);
-      return sendJson(res, { ok: true });
-    }
-    return sendJson(res, {
-      app: { platform: row.platform, id: row.id, name: row.name, nameEn: row.name_en, publisher: row.publisher, genre: row.genre, desc: row.description, icon: row.icon, first_seen: row.first_seen },
-      lists: parseJson(row.lists_json, {}),
-    });
-  }
-
-  if (pathname === '/api/steam' && method === 'GET') return sendJson(res, listSteam(searchParams));
-  const steamMatch = pathname.match(/^\/api\/steam\/([^/]+)$/);
-  if (steamMatch && method === 'GET') {
-    const id = decodeURIComponent(steamMatch[1]);
-    const r = db.prepare('SELECT * FROM steam_games WHERE id = ?').get(id);
-    if (!r) return sendJson(res, { error: 'Không tìm thấy game Steam' }, 404);
-    let tags = parseJson(r.tags_json, []);
-    if (!tags.length) {
-      const live = await fetchSteamDetail(id).catch(() => null);
-      if (live?.tags?.length) { tags = live.tags; db.prepare('UPDATE steam_games SET tags_json = ? WHERE id = ?').run(JSON.stringify(tags), id); }
-    }
-    return sendJson(res, {
-      id: r.id, title: r.title, developer: r.developer, capsule: r.capsule, hero: r.hero,
-      released: r.released, price: r.price, review_summary: r.review_summary, review_tone: r.review_tone,
-      review_count: r.review_count, tags, ccu: r.ccu, owners_est: r.owners_est,
-      revenue_est: r.revenue_est, mobiles: parseJson(r.mobiles_json, []), ranks: parseJson(r.ranks_json, []),
-      screenshots: parseJson(r.screenshots_json, []), description: r.description,
-    });
-  }
-
-  // Web Games (read allowed for all authorized users)
-  if (pathname === '/api/webgames' && method === 'GET') return sendJson(res, listWebGames(searchParams));
-  const webMatch = pathname.match(/^\/api\/webgames\/([^/]+)$/);
-  if (webMatch && method === 'GET') {
-    const id = decodeURIComponent(webMatch[1]);
-    const r = db.prepare('SELECT * FROM web_games WHERE id = ?').get(id);
-    if (!r) return sendJson(res, { error: 'Không tìm thấy Web Game' }, 404);
-    return sendJson(res, {
-      id: r.id, source: r.source, title: r.title, developer: r.developer, genre: r.genre, platform: r.platform,
-      thumbnail: r.thumbnail, play_url: r.play_url, store_url: r.store_url, released: r.released, rank: r.rank,
-      tags: parseJson(r.tags_json, []), screenshots: parseJson(r.screenshots_json, []),
-      description: r.description, mobiles: parseJson(r.mobiles_json, []),
-    });
-  }
-
-  // Console Games: PlayStation, Xbox, Nintendo Switch
-  if (pathname === '/api/console' && method === 'GET') return sendJson(res, listConsoleGames(searchParams));
-  const consoleMatch = pathname.match(/^\/api\/console\/(ps|xbox|nintendo)\/([^/]+)$/);
-  if (consoleMatch && method === 'GET') {
-    const [, platform, rawId] = consoleMatch;
-    const id = decodeURIComponent(rawId);
-    const r = db.prepare('SELECT * FROM console_games WHERE platform = ? AND id = ?').get(platform, id);
-    if (!r) return sendJson(res, { error: 'Không tìm thấy game Console' }, 404);
-    return sendJson(res, {
-      platform: r.platform, id: r.id, title: r.title, publisher: r.publisher, genre: r.genre,
-      sub_platforms: parseJson(r.sub_platforms_json, []), cover: r.cover, hero: r.hero, released: r.released,
-      price: r.price, base_price: r.base_price, discount_pct: r.discount_pct, currency: r.currency,
-      score: r.score, ratings: r.ratings, rank: r.rank, chart: r.chart, store_url: r.store_url,
-      tags: parseJson(r.tags_json, []), screenshots: parseJson(r.screenshots_json, []), description: r.description,
-    });
-  }
-
-  // Google Trends & YouTube Gaming Videos
-  if (pathname === '/api/trends' && method === 'GET') return sendJson(res, listTrends(searchParams));
-
   if (pathname === '/api/sync/free' && method === 'POST') {
     if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được làm mới nguồn miễn phí' }, 403);
     const body = await readBody(req);
-    const sources = Array.isArray(body.sources) && body.sources.length ? body.sources : ['steam', 'mini', 'web', 'console', 'trends'];
+    // No list given = every free platform module (runFreeSourcesSync's default).
+    const sources = Array.isArray(body.sources) && body.sources.length ? body.sources : undefined;
     if (!syncState.running) {
       await runFreeSourcesSync({ sources });
     }

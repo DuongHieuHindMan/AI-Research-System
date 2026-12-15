@@ -2,11 +2,8 @@ import { db, getSetting, parseJson } from './db.js';
 import { fetchAppStoreChart, lookupAppStoreBatch } from './sources/appstore.js';
 import { fetchGooglePlayChart, fetchGooglePlayDetail } from './sources/googleplay.js';
 import { fetchAppAdsTxt, fetchSensorTowerBatch } from './sources/estimates.js';
-import { fetchSteamTopGames } from './sources/steam.js';
-import { enrichMinigames, fetchMinigameCharts } from './sources/minigames.js';
-import { fetchAllWebGames } from './sources/webgames.js';
-import { fetchAllConsoleGames } from './sources/console.js';
-import { fetchGoogleTrends, fetchYouTubeGaming } from './sources/trends.js';
+import { loadPlatforms, platforms } from './core/registry.js';
+import { runPlatformSync } from './core/sync-runner.js';
 
 export const syncState = {
   running: false,
@@ -310,9 +307,7 @@ export function rebuildPairsSignalsWavesAndLinks() {
     insLinked.run(JSON.stringify(members), JSON.stringify(accounts.map(({ games: _g, ...rest }) => rest)), JSON.stringify(games), totalRev, totalDl);
   }
 
-  // 5. Match Steam, Mini-games & Web Games to mobile counterparts in SQLite
-  const steamGames = db.prepare('SELECT id, title FROM steam_games').all();
-  const updSteamMobiles = db.prepare('UPDATE steam_games SET mobiles_json = ? WHERE id = ?');
+  // 5. Every platform module links its own games to their mobile counterparts.
   const mobileByTitle = new Map();
   for (const a of allApps) {
     const nt = normalizeTitle(a.title);
@@ -320,361 +315,56 @@ export function rebuildPairsSignalsWavesAndLinks() {
     if (!mobileByTitle.has(nt)) mobileByTitle.set(nt, []);
     mobileByTitle.get(nt).push(a);
   }
-  for (const sg of steamGames) {
-    const matched = (mobileByTitle.get(normalizeTitle(sg.title)) ?? []).map(a => ({ store: a.store, id: a.id, title: a.title }));
-    if (matched.length) updSteamMobiles.run(JSON.stringify(matched.slice(0, 2)), sg.id);
-  }
-  const webGames = db.prepare('SELECT id, title FROM web_games').all();
-  const updWebMobiles = db.prepare('UPDATE web_games SET mobiles_json = ? WHERE id = ?');
-  for (const wg of webGames) {
-    const matched = (mobileByTitle.get(normalizeTitle(wg.title)) ?? []).map(a => ({ store: a.store, id: a.id, title: a.title }));
-    if (matched.length) updWebMobiles.run(JSON.stringify(matched.slice(0, 2)), wg.id);
-  }
   const appByStoreId = new Map(allApps.map(a => [`${a.store}:${a.id}`, a]));
-  const miniGames = db.prepare('SELECT platform, id, name, name_en, listings_json FROM minigames').all();
-  const updMiniListings = db.prepare('UPDATE minigames SET listings_json = ? WHERE platform = ? AND id = ?');
-  for (const mg of miniGames) {
-    const existing = parseJson(mg.listings_json, []);
-    if (existing.length) {
-      let changed = false;
-      const refreshed = existing.map(l => {
-        const tracked = appByStoreId.get(`${l.store}:${l.id}`);
-        if (!tracked) return l;
-        const nextRev = Math.max(l.revenue_month ?? 0, tracked.revenue_month ?? 0);
-        const nextDl = Math.max(l.downloads_month ?? 0, tracked.downloads_month ?? 0);
-        if (!l.tracked || nextRev !== l.revenue_month || nextDl !== l.downloads_month) changed = true;
-        return {
-          ...l,
-          tracked: true,
-          released: tracked.released || l.released,
-          revenue_month: nextRev,
-          downloads_month: nextDl,
-        };
-      });
-      if (changed) updMiniListings.run(JSON.stringify(refreshed), mg.platform, mg.id);
-      continue;
+  const index = { matchTitle: t => mobileByTitle.get(normalizeTitle(t)) ?? [], normalizeTitle, appByStoreId };
+  for (const p of platforms()) p.linkMobile?.(index);
+}
+
+const logStep = (phase, done, total, errors, t0) => syncState.log.push({ phase, done, total, errors, ms: Date.now() - t0 });
+
+// Platform modules that sync from free public sources (everything except the mobile stores).
+const freePlatforms = () => platforms().filter(p => p.free !== false && p.sources.length);
+
+/** Runs each wanted platform module in turn, one sync step per platform; fills result[<platform id>]. */
+async function syncModulePlatforms(wanted, result) {
+  for (const p of freePlatforms().filter(p => wanted.has(p.id))) {
+    const t0 = Date.now();
+    syncState.step++;
+    syncState.phase = p.sync?.label ?? `Đồng bộ ${p.label}`;
+    syncState.total = p.sources.length;
+    syncState.done = 0;
+    try {
+      const out = await runPlatformSync(p, { onSourceDone: () => { syncState.done++; } });
+      result[p.id] = out.result;
+      syncState.errors += out.errors;
+      logStep(syncState.phase, out.count, out.count, out.errors, t0);
+    } catch {
+      syncState.errors++;
+      logStep(syncState.phase, 0, syncState.total, 1, t0);
     }
-    const keys = [normalizeTitle(mg.name), normalizeTitle(mg.name_en)].filter(k => k && k.length >= 2);
-    const hits = [];
-    for (const k of keys) {
-      for (const a of mobileByTitle.get(k) ?? []) {
-        if (!hits.some(h => h.store === a.store && h.id === a.id)) {
-          hits.push({
-            store: a.store, id: a.id, title: a.title, developer: a.developer, icon: a.icon,
-            released: a.released, revenue_month: a.revenue_month ?? 0, downloads_month: a.downloads_month ?? 0, tracked: true,
-          });
-        }
-      }
-    }
-    if (hits.length) updMiniListings.run(JSON.stringify(hits.slice(0, 2)), mg.platform, mg.id);
   }
 }
 
-export async function syncSteamSource() {
-  const today = new Date().toLocaleDateString('en-CA');
-  const steamList = await fetchSteamTopGames(100);
-  const insSteam = db.prepare(`
-    INSERT OR REPLACE INTO steam_games (
-      id, title, developer, list_type, capsule, hero, released, price,
-      review_summary, review_tone, review_count, tags_json, ccu, owners_est, revenue_est,
-      mobiles_json, ranks_json, screenshots_json, description
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  for (const s of steamList) {
-    insSteam.run(
-      s.id, s.title, s.developer, s.list_type, s.capsule, s.hero, s.released, s.price,
-      s.review_summary, s.review_tone, s.review_count, JSON.stringify(s.tags), s.ccu, s.owners_est, s.revenue_est,
-      '[]', JSON.stringify(s.ranks), JSON.stringify(s.screenshots), s.description
-    );
-  }
-  return { day: today, countries: ['us'], lists: 4, charts: 2, apps: steamList.length, errors: [] };
-}
-
-export async function syncMinigamesSource() {
-  const { day, games, report } = await fetchMinigameCharts();
-  if (games.length) {
-    // Clear old mock seeded entries (whose IDs start with wx_ or dy_ and use /icon/local/)
-    db.exec("DELETE FROM minigames WHERE icon LIKE '/icon/local/%';");
-  }
-
-  // Load existing minigames, tracked mobile apps, and owner unmatches for enrichment
-  const existingRows = db.prepare('SELECT * FROM minigames').all();
-  const existingByKey = new Map();
-  const existingByName = new Map();
-  for (const r of existingRows) {
-    const parsed = {
-      platform: r.platform,
-      id: r.id,
-      name: r.name,
-      name_en: r.name_en,
-      first_seen: r.first_seen,
-      lists: parseJson(r.lists_json, {}),
-      apk: parseJson(r.apk_json, null),
-      listings: parseJson(r.listings_json, []),
-      ios_detail: parseJson(r.ios_detail_json, null),
-    };
-    existingByKey.set(`${r.platform}:${r.id}`, parsed);
-    existingByName.set(`${r.platform}:${r.name}`, parsed);
-  }
-
-  const trackedApps = db.prepare('SELECT store, id, title, developer, icon, url, released, revenue_month, downloads_month, sensortower_json FROM apps').all().map(r => ({
-    ...r,
-    sensortower: parseJson(r.sensortower_json, null),
-  }));
-
-  const pairedIosByGp = new Map(
-    db.prepare("SELECT gp_id, ios_id FROM pairs WHERE status = 'paired'").all().map(p => [p.gp_id, p.ios_id])
-  );
-
-  const unmatchedSet = new Set(
-    db.prepare('SELECT platform, mini_id, store, app_id FROM minigame_unmatches').all()
-      .map(r => `${r.platform}:${r.mini_id}:${r.store}:${r.app_id}`)
-  );
-
-  await enrichMinigames(games, { trackedApps, pairedIosByGp, existingByKey, unmatchedSet });
-
-  const delObs = db.prepare('DELETE FROM minigames WHERE platform = ? AND id = ?');
-  const upsertMini = db.prepare(`
-    INSERT OR REPLACE INTO minigames (
-      platform, id, name, name_en, publisher, genre, description, icon, first_seen, fresh, rising,
-      ranks_json, apk_json, listings_json, lists_json, ios_detail_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  for (const g of games) {
-    const key = `${g.platform}:${g.id}`;
-    let prev = existingByKey.get(key);
-    // Migrate old MomoRank-generated ID for the same game name (e.g. Douyin numeric ID -> Gravity tt... ID)
-    if (!prev) {
-      const sameName = existingByName.get(`${g.platform}:${g.name}`);
-      if (sameName && sameName.id !== g.id) {
-        prev = sameName;
-        delObs.run(sameName.platform, sameName.id);
-      }
-    }
-    const prevLists = prev?.lists ?? {};
-    // Merge historical rank points if this mini-game was seen previously
-    for (const [listKey, info] of Object.entries(g.lists)) {
-      const oldPoints = prevLists?.[listKey]?.points ?? [];
-      if (info.rank != null) {
-        const merged = [...oldPoints.filter(p => p.day !== day), { day, rank: info.rank }].slice(-30);
-        info.points = merged;
-        info.streak = merged.length;
-        info.best = Math.min(...merged.map(p => p.rank));
-      } else if (oldPoints.length) {
-        info.points = oldPoints.slice(-30);
-      }
-    }
-    const finalListings = g.listings?.length ? g.listings : (prev?.listings ?? []);
-    const finalIosDetail = g.ios_detail ?? prev?.ios_detail ?? null;
-    upsertMini.run(
-      g.platform, g.id, g.name, g.name_en || prev?.name_en || null, g.publisher, g.genre, g.description, g.icon,
-      prev?.first_seen || g.first_seen, g.fresh ? 1 : 0, g.rising ? 1 : 0,
-      JSON.stringify(g.ranks), g.apk ? JSON.stringify(g.apk) : null,
-      JSON.stringify(finalListings),
-      JSON.stringify(g.lists), finalIosDetail ? JSON.stringify(finalIosDetail) : null
-    );
-  }
-  return { day, count: games.length, report };
-}
-
-export async function syncWebGamesSource() {
-  const nowIso = new Date().toISOString();
-  const { games, report } = await fetchAllWebGames();
-  if (games.length) {
-    db.exec('DELETE FROM web_games');
-    const ins = db.prepare(`
-      INSERT OR REPLACE INTO web_games (
-        id, source, title, developer, genre, platform, thumbnail, play_url, store_url,
-        released, rank, tags_json, screenshots_json, description, mobiles_json, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?)
-    `);
-    for (const g of games) {
-      ins.run(
-        g.id, g.source, g.title, g.developer, g.genre, g.platform, g.thumbnail, g.play_url, g.store_url,
-        g.released, g.rank, JSON.stringify(g.tags), JSON.stringify(g.screenshots), g.description, nowIso
-      );
-    }
-  }
-  return { count: games.length, report };
-}
-
-export async function syncConsoleSource() {
-  const nowIso = new Date().toISOString();
-  const { games, report } = await fetchAllConsoleGames();
-  if (games.length) {
-    const ins = db.prepare(`
-      INSERT OR REPLACE INTO console_games (
-        platform, id, title, publisher, genre, sub_platforms_json, cover, hero, released,
-        price, base_price, discount_pct, currency, score, ratings, rank, chart, store_url,
-        tags_json, screenshots_json, description, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    // Refresh platforms that returned results
-    const okPlatforms = new Set(games.map(g => g.platform));
-    for (const p of okPlatforms) db.prepare('DELETE FROM console_games WHERE platform = ?').run(p);
-    for (const g of games) {
-      ins.run(
-        g.platform, g.id, g.title, g.publisher, g.genre, JSON.stringify(g.sub_platforms), g.cover, g.hero, g.released,
-        g.price, g.base_price, g.discount_pct, g.currency, g.score, g.ratings, g.rank, g.chart, g.store_url,
-        JSON.stringify(g.tags), JSON.stringify(g.screenshots), g.description, nowIso
-      );
-    }
-  }
-  return { count: games.length, report };
-}
-
-export async function syncTrendsSource() {
-  const nowIso = new Date().toISOString();
-  const [gg, yt] = await Promise.all([
-    fetchGoogleTrends(['VN', 'US', 'JP', 'KR', 'GB']),
-    fetchYouTubeGaming(),
-  ]);
-  if (gg.rows.length) {
-    db.exec('DELETE FROM google_trends');
-    const insGg = db.prepare(`
-      INSERT OR REPLACE INTO google_trends (
-        id, source, geo, keyword, traffic, traffic_num, is_gaming, rank,
-        picture, news_title, news_url, news_source, published_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const r of gg.rows) {
-      insGg.run(
-        r.id, r.source, r.geo, r.keyword, r.traffic, r.traffic_num, r.is_gaming, r.rank,
-        r.picture, r.news_title, r.news_url, r.news_source, r.published_at, nowIso
-      );
-    }
-  }
-  if (yt.videos.length) {
-    db.exec('DELETE FROM youtube_videos');
-    const insYt = db.prepare(`
-      INSERT OR REPLACE INTO youtube_videos (
-        id, title, channel, category, views_text, views_num, published_text, duration, thumbnail, url, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const v of yt.videos) {
-      insYt.run(
-        v.id, v.title, v.channel, v.category, v.views_text, v.views_num, v.published_text, v.duration, v.thumbnail, v.url, nowIso
-      );
-    }
-  }
-  return { googleCount: gg.rows.length, youtubeCount: yt.videos.length, report: [...gg.report, ...yt.report] };
-}
-
-/**
- * Fast sync for the 5 free multi-platform sources (Steam, WeChat/Douyin, Web Game, Console, GG/YouTube).
- */
-export async function runFreeSourcesSync({ sources = ['steam', 'mini', 'web', 'console', 'trends'] } = {}) {
+/** Fast sync of every free platform module (all but the mobile stores). */
+export async function runFreeSourcesSync({ sources = freePlatforms().map(p => p.id) } = {}) {
   if (syncState.running) return syncState;
   const startedAt = new Date().toISOString();
   const wanted = new Set(sources);
-  const stepsList = ['steam', 'mini', 'web', 'console', 'trends'].filter(s => wanted.has(s));
-  Object.assign(syncState, { running: true, step: 0, steps: stepsList.length + 1, phase: 'Khởi tạo nguồn miễn phí', done: 0, total: 0, errors: 0, log: [], error: null });
-  const result = { charts: [], details: [], steam: null, mini: [], web: [], console: [], trends: [], spy: [] };
-  const recordStep = (phase, done, total, errors, t0) => syncState.log.push({ phase, done, total, errors, ms: Date.now() - t0 });
+  const steps = freePlatforms().filter(p => wanted.has(p.id)).length + 1;
+  Object.assign(syncState, { running: true, step: 0, steps, phase: 'Khởi tạo nguồn miễn phí', done: 0, total: 0, errors: 0, log: [], error: null });
+  const result = { charts: [], details: [], spy: [] };
 
   try {
-    let stepNum = 0;
-    if (wanted.has('steam')) {
-      const t0 = Date.now();
-      syncState.step = ++stepNum;
-      syncState.phase = 'Đồng bộ Steam (SteamDB · SteamSpy · Steam Charts)';
-      syncState.total = 1; syncState.done = 0;
-      try {
-        result.steam = await syncSteamSource();
-        syncState.done = 1;
-        recordStep(syncState.phase, result.steam.apps, result.steam.apps, 0, t0);
-      } catch (err) {
-        syncState.errors++;
-        result.steam = { day: new Date().toLocaleDateString('en-CA'), countries: ['us'], lists: 0, charts: 0, apps: 0, errors: [err.message] };
-        recordStep(syncState.phase, 0, 1, 1, t0);
-      }
-    }
-    if (wanted.has('mini')) {
-      const t0 = Date.now();
-      syncState.step = ++stepNum;
-      syncState.phase = 'Đồng bộ WeChat · Douyin Mini-games';
-      syncState.total = 5; syncState.done = 0;
-      try {
-        const m = await syncMinigamesSource();
-        result.mini = m.report;
-        const errs = m.report.filter(x => x.error).length;
-        syncState.errors += errs;
-        syncState.done = 5;
-        recordStep(syncState.phase, m.count, m.count, errs, t0);
-      } catch (err) {
-        syncState.errors++;
-        recordStep(syncState.phase, 0, 5, 1, t0);
-      }
-    }
-    if (wanted.has('web')) {
-      const t0 = Date.now();
-      syncState.step = ++stepNum;
-      syncState.phase = 'Đồng bộ Web Game (GameDistribution · FreeToGame · itch.io)';
-      syncState.total = 4; syncState.done = 0;
-      try {
-        const w = await syncWebGamesSource();
-        result.web = w.report;
-        const errs = w.report.filter(x => x.error).length;
-        syncState.errors += errs;
-        syncState.done = 4;
-        recordStep(syncState.phase, w.count, w.count, errs, t0);
-      } catch (err) {
-        syncState.errors++;
-        recordStep(syncState.phase, 0, 4, 1, t0);
-      }
-    }
-    if (wanted.has('console')) {
-      const t0 = Date.now();
-      syncState.step = ++stepNum;
-      syncState.phase = 'Đồng bộ Console (PlayStation · Xbox · Nintendo Switch)';
-      syncState.total = 3; syncState.done = 0;
-      try {
-        const c = await syncConsoleSource();
-        result.console = c.report;
-        const errs = c.report.filter(x => x.error).length;
-        syncState.errors += errs;
-        syncState.done = 3;
-        recordStep(syncState.phase, c.count, c.count, errs, t0);
-      } catch (err) {
-        syncState.errors++;
-        recordStep(syncState.phase, 0, 3, 1, t0);
-      }
-    }
-    if (wanted.has('trends')) {
-      const t0 = Date.now();
-      syncState.step = ++stepNum;
-      syncState.phase = 'Đồng bộ Google Trends & YouTube Gaming Video';
-      syncState.total = 2; syncState.done = 0;
-      try {
-        const tr = await syncTrendsSource();
-        result.trends = tr.report;
-        const errs = tr.report.filter(x => x.error).length;
-        syncState.errors += errs;
-        syncState.done = 2;
-        recordStep(syncState.phase, tr.googleCount + tr.youtubeCount, tr.googleCount + tr.youtubeCount, errs, t0);
-      } catch (err) {
-        syncState.errors++;
-        recordStep(syncState.phase, 0, 2, 1, t0);
-      }
-    }
+    await syncModulePlatforms(wanted, result);
     const t0 = Date.now();
-    syncState.step = ++stepNum;
+    syncState.step++;
     syncState.phase = 'Cập nhật liên kết đa nền tảng';
     rebuildPairsSignalsWavesAndLinks();
-    recordStep(syncState.phase, 1, 1, 0, t0);
+    logStep(syncState.phase, 1, 1, 0, t0);
 
     db.prepare('INSERT INTO sync_runs (started_at, finished_at, options_json, result_json, errors, error) VALUES (?, ?, ?, ?, ?, ?)').run(
       startedAt, new Date().toISOString(),
-      JSON.stringify({
-        source: 'public',
-        kinds: [],
-        mini: wanted.has('mini'),
-        steam: wanted.has('steam'),
-        web: wanted.has('web'),
-        console: wanted.has('console'),
-        trends: wanted.has('trends'),
-      }),
+      JSON.stringify({ source: 'public', kinds: [], ...Object.fromEntries(freePlatforms().map(p => [p.id, wanted.has(p.id)])) }),
       JSON.stringify(result), syncState.errors, null
     );
   } catch (err) {
@@ -697,21 +387,18 @@ export async function runRealSync({
 } = {}) {
   if (syncState.running) return syncState;
 
-  const settings = getSetting('sync', { game: true, app: true, mini: true, steam: true, web: true, console: true, trends: true, auto: 'off' });
+  // A platform module syncs unless the sync settings turn its id off.
+  const settings = getSetting('sync', { game: true, app: true, auto: 'off' });
   const doGames = settings.game !== false;
   const doApps = settings.app !== false;
-  const doMini = settings.mini !== false;
-  const doSteam = settings.steam !== false;
-  const doWeb = settings.web !== false;
-  const doConsole = settings.console !== false;
-  const doTrends = settings.trends !== false;
+  const wantedPlatforms = new Set(freePlatforms().map(p => p.id).filter(id => settings[id] !== false));
 
   const startedAt = new Date().toISOString();
   const today = new Date().toLocaleDateString('en-CA');
-  const totalSteps = 10;
+  const totalSteps = 4 + wantedPlatforms.size + 1;
   Object.assign(syncState, { running: true, step: 0, steps: totalSteps, phase: 'Khởi tạo', done: 0, total: 0, errors: 0, log: [], error: null });
 
-  const result = { charts: [], details: [], steam: null, mini: [], web: [], console: [], trends: [], spy: [] };
+  const result = { charts: [], details: [], spy: [] };
   const recordStep = (phase, done, total, errors, t0) => {
     syncState.log.push({ phase, done, total, errors, ms: Date.now() - t0 });
   };
@@ -719,7 +406,8 @@ export async function runRealSync({
   try {
     if (clearMock) {
       // Remove mock SVG-icon entries so only real store items remain
-      db.exec("DELETE FROM apps WHERE icon LIKE '/icon/local/%'; DELETE FROM pairs; DELETE FROM steam_games WHERE capsule LIKE '/media/shot/%';");
+      db.exec("DELETE FROM apps WHERE icon LIKE '/icon/local/%'; DELETE FROM pairs;");
+      for (const p of platforms()) p.clearMock?.();
     }
 
     // STEP 1: Fetch Store Charts (App Store & Google Play)
@@ -912,106 +600,13 @@ export async function runRealSync({
     });
     recordStep(syncState.phase, syncState.done, syncState.total, 0, t0);
 
-    // STEP 5: Real Steam Top Games (SteamSpy + Steam Charts API + Steam CDN + SteamDB)
-    t0 = Date.now();
-    syncState.step = 5;
-    syncState.phase = 'Đồng bộ Steam (SteamDB · SteamSpy · Steam Charts)';
-    if (doSteam) {
-      try {
-        syncState.total = 1;
-        syncState.done = 0;
-        result.steam = await syncSteamSource();
-        syncState.done = 1;
-      } catch (err) {
-        syncState.errors++;
-        result.steam = { day: today, countries: ['us'], lists: 0, charts: 0, apps: 0, errors: [err.message] };
-      }
-    }
-    recordStep(syncState.phase, result.steam?.apps ?? 0, result.steam?.apps ?? 0, result.steam?.errors?.length ?? 0, t0);
+    // STEPS 5..: every free platform module, one step each
+    syncState.step = 4;
+    await syncModulePlatforms(wantedPlatforms, result);
 
-    // STEP 6: Real WeChat & Douyin Mini-games (MomoRank + TapTap CN)
+    // LAST STEP: Rebuild cross-store pairs, signals, waves, AdMob linked stores, and cross-platform matches
     t0 = Date.now();
-    syncState.step = 6;
-    syncState.phase = 'Đồng bộ WeChat · Douyin Mini-games';
-    let miniDone = 0;
-    let miniErr = 0;
-    if (doMini) {
-      try {
-        const m = await syncMinigamesSource();
-        result.mini = m.report;
-        miniDone = m.count;
-        miniErr = m.report.filter(x => x.error).length;
-        syncState.errors += miniErr;
-      } catch {
-        miniErr++;
-        syncState.errors++;
-      }
-    }
-    recordStep(syncState.phase, miniDone, miniDone, miniErr, t0);
-
-    // STEP 7: Real Web Games (GameDistribution + FreeToGame + itch.io)
-    t0 = Date.now();
-    syncState.step = 7;
-    syncState.phase = 'Đồng bộ Web Game (GameDistribution · FreeToGame · itch.io)';
-    let webDone = 0;
-    let webErr = 0;
-    if (doWeb) {
-      try {
-        const w = await syncWebGamesSource();
-        result.web = w.report;
-        webDone = w.count;
-        webErr = w.report.filter(x => x.error).length;
-        syncState.errors += webErr;
-      } catch {
-        webErr++;
-        syncState.errors++;
-      }
-    }
-    recordStep(syncState.phase, webDone, webDone, webErr, t0);
-
-    // STEP 8: Real Console Games (PlayStation + Xbox + Nintendo Switch)
-    t0 = Date.now();
-    syncState.step = 8;
-    syncState.phase = 'Đồng bộ Console (PlayStation · Xbox · Nintendo Switch)';
-    let consoleDone = 0;
-    let consoleErr = 0;
-    if (doConsole) {
-      try {
-        const c = await syncConsoleSource();
-        result.console = c.report;
-        consoleDone = c.count;
-        consoleErr = c.report.filter(x => x.error).length;
-        syncState.errors += consoleErr;
-      } catch {
-        consoleErr++;
-        syncState.errors++;
-      }
-    }
-    recordStep(syncState.phase, consoleDone, consoleDone, consoleErr, t0);
-
-    // STEP 9: Real Google Trends & YouTube Gaming Videos
-    t0 = Date.now();
-    syncState.step = 9;
-    syncState.phase = 'Đồng bộ Google Trends & YouTube Gaming Video';
-    let trendDone = 0;
-    let trendErr = 0;
-    if (doTrends) {
-      try {
-        const tr = await syncTrendsSource();
-        result.trends = tr.report;
-        trendDone = tr.googleCount + tr.youtubeCount;
-        trendErr = tr.report.filter(x => x.error).length;
-        syncState.errors += trendErr;
-      } catch {
-        trendErr++;
-        syncState.errors++;
-      }
-    }
-    recordStep(syncState.phase, trendDone, trendDone, trendErr, t0);
-
-    // STEP 10: Rebuild cross-store pairs, signals, waves, AdMob linked stores, and cross-platform matches
-    t0 = Date.now();
-    syncState.step = 10;
+    syncState.step++;
     syncState.phase = 'Ghép cặp Store, tính Game nổi bật & liên kết đa nền tảng';
     syncState.total = 4;
     syncState.done = 1;
@@ -1025,7 +620,7 @@ export async function runRealSync({
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(
       startedAt, finishedAt,
-      JSON.stringify({ source: 'public', kinds: [doGames && 'game', doApps && 'app'].filter(Boolean), mini: doMini, steam: doSteam, web: doWeb, console: doConsole, trends: doTrends, stores, countries, depth: limitPerChart }),
+      JSON.stringify({ source: 'public', kinds: [doGames && 'game', doApps && 'app'].filter(Boolean), ...Object.fromEntries(freePlatforms().map(p => [p.id, wantedPlatforms.has(p.id)])), stores, countries, depth: limitPerChart }),
       JSON.stringify(result),
       syncState.errors,
       null
@@ -1042,8 +637,10 @@ export async function runRealSync({
   return syncState;
 }
 
+// CLI entry: platform modules must be loaded before any sync touches their tables.
+if (process.argv.includes('--free-only') || process.argv.includes('--run')) await loadPlatforms();
 if (process.argv.includes('--free-only')) {
-  console.log('Starting free multi-platform sources sync (Steam, WeChat/Douyin, Web Game, Console, GG/YouTube)...');
+  console.log(`Starting free sources sync (${freePlatforms().map(p => p.label).join(', ')})...`);
   const st = await runFreeSourcesSync();
   console.log('Free sync finished:', JSON.stringify({ error: st.error, errors: st.errors, log: st.log }, null, 2));
 } else if (process.argv.includes('--run')) {
