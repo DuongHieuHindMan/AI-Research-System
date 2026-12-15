@@ -43,6 +43,8 @@ import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './
 import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
 import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
 import { fetchSteamDetail } from './src/sources/steam.js';
+import { loadPlatforms } from './src/core/registry.js';
+import { dispatchPlatformRoute, manifest } from './src/core/router.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -52,6 +54,8 @@ fs.mkdirSync(ICON_CACHE_DIR, { recursive: true });
 const PORT = Number(process.env.PORT) || 3080;
 const HOST = process.env.HOST || '0.0.0.0';
 
+// Platform modules create their tables, so they load before seeding.
+await loadPlatforms();
 // Ensure base users & settings exist on fresh DB
 seedDatabase(false);
 
@@ -542,6 +546,11 @@ async function handleApi(req, res, urlObj, auth) {
       return sendJson(res, { ok: false, detailError: err.message, error: err.message }, pathname === '/api/track' ? 500 : 200);
     }
   }
+
+  // Platform modules (src/modules/*) answer their own routes; read routes are open to all authorized users.
+  if (pathname === '/api/platforms' && method === 'GET') return sendJson(res, manifest());
+  const json = (body, status = 200) => sendJson(res, body, status);
+  if (await dispatchPlatformRoute({ req, res, pathname, method, searchParams, auth, userEmail, isOwner, isAdmin, readBody: () => readBody(req), json })) return;
 
   // Mini-games & Steam (read allowed for all authorized users)
   if (pathname === '/api/minigames' && method === 'GET') return sendJson(res, listMinigames(searchParams, userEmail));
