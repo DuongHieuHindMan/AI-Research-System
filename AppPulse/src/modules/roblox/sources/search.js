@@ -1,5 +1,5 @@
 // Omni-search over generic genre queries: the only keyless list that still returns live ccu + votes.
-import { searchCards, fromCard } from '../lib.js';
+import { searchCards, fromCard, attachIcons } from '../lib.js';
 
 const QUERIES = ['simulator', 'tycoon', 'obby', 'roleplay', 'horror', 'tower defense', 'anime', 'survival', 'fighting', 'racing', 'shooter', 'adopt'];
 
@@ -13,6 +13,6 @@ export default {
       items.set(c.item.id, c.item);
       metrics.push(...c.metrics);
     }
-    return { items: [...items.values()], metrics };
+    return { items: await attachIcons([...items.values()]), metrics };
   },
 };

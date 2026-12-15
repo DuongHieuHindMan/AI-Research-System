@@ -22,12 +22,24 @@ export const sectionLabel = id => sections.get(id)?.p.label ?? id;
 // The logo is whatever the page's own label carries; a generated entry has none and shows its name.
 export const sectionLogo = id => $(`label[for="f-store-${id}"] img`)?.getAttribute('src') ?? null;
 
-function ensureDom({ id, label }) {
+function ensureDom({ id, label, icon }) {
   if (!$(`#f-store-${id}`)) {
-    $('#storeSwitch').insertAdjacentHTML('beforeend', `<input type="radio" name="store" id="f-store-${id}" value="${id}" form="filterForm"><label for="f-store-${id}"><span class="store-text"></span></label>`);
-    const text = $(`label[for="f-store-${id}"]`);
-    text.title = label;
-    text.firstElementChild.textContent = label;
+    $('#storeSwitch').insertAdjacentHTML('beforeend', `<input type="radio" name="store" id="f-store-${id}" value="${id}" form="filterForm"><label for="f-store-${id}"></label>`);
+    const lbl = $(`label[for="f-store-${id}"]`);
+    lbl.title = label;
+    if (icon) {
+      const img = document.createElement('img');
+      img.src = icon;
+      img.alt = label;
+      img.width = 16;
+      img.height = 16;
+      lbl.append(img);
+    } else {
+      const span = document.createElement('span');
+      span.className = 'store-text';
+      span.textContent = label;
+      lbl.append(span);
+    }
   }
   if (!$(`#${id}Filters`)) $('#filterForm').insertAdjacentHTML('afterend', `<div class="steam-filters" id="${id}Filters" hidden></div>`);
   if (!$(`#${id}View`)) $('#state').insertAdjacentHTML('beforebegin', `<div class="signals" id="${id}View" hidden></div>`);

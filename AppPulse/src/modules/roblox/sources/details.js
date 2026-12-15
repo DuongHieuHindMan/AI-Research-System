@@ -1,5 +1,5 @@
 // Games API: visits/playing/favorites/created/genre/creator + votes + icons. Gets its own universe ids (charts, else search).
-import { getJson, chunk, sortCards, searchCards } from '../lib.js';
+import { getJson, chunk, sortCards, searchCards, attachIcons } from '../lib.js';
 
 const MAX_IDS = 60;
 const isPlaceholder = g => !g.id || g.name === '[TITLE UNAVAILABLE]' || String(g.created).startsWith('0001');
@@ -31,13 +31,10 @@ export default {
     }
     const favs = await Promise.all(ids.slice(0, 30).map(id => getJson(`https://games.roblox.com/v1/games/${id}/favorites/count`).then(o => [id, o.favoritesCount]).catch(() => null)));
     for (const f of favs) if (f) add(f[0], 'favorites', f[1]);
-    for (const part of chunk(ids, 50)) {
-      for (const t of (await getJson(`https://thumbnails.roblox.com/v1/games/icons?universeIds=${part.join(',')}&size=150x150&format=Png`).catch(() => ({}))).data ?? []) {
-        if (t.imageUrl) items.set(String(t.targetId), { ...(items.get(String(t.targetId)) ?? { id: String(t.targetId), title: null }), icon: t.imageUrl });
-      }
-    }
     if (placeholders) console.warn(`[roblox/details] ${placeholders} placeholder rows skipped`);
     if (placeholders && ![...items.values()].some(i => i.title)) throw new Error(`Games API chỉ trả placeholder (${placeholders}/${ids.length}), bỏ qua`);
-    return { items: [...items.values()].filter(i => i.title), metrics: metrics.filter(m => items.get(m.game_id)?.title) };
+    const valid = [...items.values()].filter(i => i.title);
+    await attachIcons(valid);
+    return { items: valid, metrics: metrics.filter(m => items.get(m.game_id)?.title) };
   },
 };

@@ -1,5 +1,5 @@
 // Explore charts: rank in each sort + ccu/votes from the card.
-import { sortCards, fromCard } from '../lib.js';
+import { sortCards, fromCard, attachIcons } from '../lib.js';
 
 const SORTS = { 'top-earning': 'rank_top_earning', 'top-playing-now': 'rank_top_playing', 'top-trending': 'rank_top_trending', 'up-and-coming': 'rank_up_and_coming' };
 
@@ -16,6 +16,6 @@ export default {
       });
     }
     if (!items.size) throw new Error('Explore API trả 200 nhưng không có games (cần đăng nhập?)');
-    return { items: [...items.values()], metrics };
+    return { items: await attachIcons([...items.values()]), metrics };
   },
 };

@@ -4,6 +4,7 @@ export default {
   label: 'Roblox',
   order: 70,
   api: 'roblox',
+  icon: '/img/roblox.svg',
   columns: [
     { metric: 'ccu', label: 'CCU' },
     { metric: 'visits', label: 'Lượt chơi' },

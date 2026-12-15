@@ -34,3 +34,15 @@ export async function searchCards(queries) {
   }
   return out;
 }
+
+// Batch-fetches 150x150 game icons; best-effort so a thumbnail failure never drops games.
+export async function attachIcons(items) {
+  const byId = new Map(items.filter(i => i?.id && !i.icon).map(i => [String(i.id), i]));
+  for (const part of chunk([...byId.keys()], 50)) {
+    const res = await getJson(`https://thumbnails.roblox.com/v1/games/icons?universeIds=${part.join(',')}&size=150x150&format=Png`).catch(() => null);
+    for (const t of res?.data ?? []) {
+      if (t.imageUrl && byId.has(String(t.targetId))) byId.get(String(t.targetId)).icon = t.imageUrl;
+    }
+  }
+  return items;
+}

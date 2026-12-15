@@ -38,6 +38,7 @@ export function manifest() {
     label: p.label,
     order: p.order ?? 100,
     api: p.api,
+    icon: p.icon ?? null,
     section: p.section !== false,
     games: p.inAllGames !== false,   // false = not games (e.g. trend feeds): kept out of game totals
     ui: p.ui ?? null,

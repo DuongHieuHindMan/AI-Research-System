@@ -1,7 +1,7 @@
 // Recorded-shape fixtures, no network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fromCard } from '../src/modules/roblox/lib.js';
+import { fromCard, attachIcons } from '../src/modules/roblox/lib.js';
 import details from '../src/modules/roblox/sources/details.js';
 
 test('roblox: card -> item + exact metrics', () => {
@@ -22,4 +22,20 @@ test('roblox: placeholder Games API rows are rejected, never stored as zeros', a
     return body({ data: [] });
   };
   try { await assert.rejects(details.fetch(), /placeholder/); } finally { globalThis.fetch = real; }
+});
+
+test('roblox: attachIcons populates icons and tolerates thumbnail errors', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes('383310974')) {
+      return new Response(JSON.stringify({ data: [{ targetId: 383310974, imageUrl: 'https://tr.rbxcdn.com/icon.png' }] }));
+    }
+    return new Response('err', { status: 503 });
+  };
+  try {
+    const items = [{ id: '383310974', title: 'Adopt Me!' }, { id: '999', title: 'Other', icon: 'https://keep.png' }];
+    await attachIcons(items);
+    assert.equal(items[0].icon, 'https://tr.rbxcdn.com/icon.png');
+    assert.equal(items[1].icon, 'https://keep.png');
+  } finally { globalThis.fetch = real; }
 });
