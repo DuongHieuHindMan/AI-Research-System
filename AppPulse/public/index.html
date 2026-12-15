@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="vi" data-role="__ROLE__">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AppPulse</title>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&family=Fira+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+
+<body>
+  <a class="skip-link" href="#results">Bỏ qua bộ lọc</a>
+
+  <header class="topbar">
+    <div class="topbar-status">
+      <button type="button" class="btn btn-secondary filters-toggle" id="filtersToggle" aria-expanded="false"
+        aria-controls="filters">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 6h18M7 12h10M10 18h4" />
+        </svg>
+        <span>Bộ lọc</span>
+      </button>
+      <div class="sync-box" id="syncBox" hidden>
+        <div class="sync-meta" id="syncMeta"></div>
+      </div>
+    </div>
+
+    <div class="brand">
+      <span class="brand-name"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+        </svg>AppPulse</span>
+    </div>
+
+    <div class="topbar-actions">
+      <form class="find-inline" id="findInline" hidden>
+        <input type="search" id="findQuery" placeholder="Tìm bất kỳ game nào (tên, id, link store)..."
+          aria-label="Tìm game theo tên hoặc ID" autocomplete="off">
+        <button type="submit" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>Tìm</span>
+        </button>
+      </form>
+      <div class="account" id="account"></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="filters" id="filters" aria-label="Bộ lọc">
+      <div class="filters-top">
+        <div class="field">
+          <div class="segmented" role="radiogroup" aria-label="Loại">
+            <input type="radio" name="kind" id="kind-game" value="game" checked>
+            <label for="kind-game">Game</label>
+            <input type="radio" name="kind" id="kind-app" value="app">
+            <label for="kind-app">App</label>
+          </div>
+        </div>
+        <div class="field">
+          <div class="segmented store-switch" id="storeSwitch" role="radiogroup"
+            aria-label="Cửa hàng &amp; Nguồn dữ liệu">
+            <input type="radio" name="store" id="f-store-all" value="" form="filterForm" checked>
+            <label for="f-store-all" title="Tất cả nền tảng (Google Play · App Store · WeChat · Steam · Web · Console)">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect width="7" height="7" x="3" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="14" rx="1" />
+                <rect width="7" height="7" x="3" y="14" rx="1" />
+              </svg>
+            </label>
+            <input type="radio" name="store" id="f-store-gp" value="gp" form="filterForm">
+            <label for="f-store-gp" title="Google Play"><img src="/img/googleplay.svg" alt="Google Play" width="16"
+                height="16"></label>
+            <input type="radio" name="store" id="f-store-ios" value="ios" form="filterForm">
+            <label for="f-store-ios" title="App Store"><img src="/img/appstore.svg" alt="App Store" width="16"
+                height="16"></label>
+            <input type="radio" name="store" id="f-store-mini" value="mini" form="filterForm">
+            <label for="f-store-mini" title="WeChat · Douyin Mini-games"><img src="/img/wechat.svg"
+                alt="WeChat · Douyin" width="16" height="16"></label>
+            <input type="radio" name="store" id="f-store-steam" value="steam" form="filterForm">
+            <label for="f-store-steam" title="Game Steam (SteamDB)"><img src="/img/steam.svg" alt="Steam" width="16"
+                height="16"></label>
+            <input type="radio" name="store" id="f-store-web" value="web" form="filterForm">
+            <label for="f-store-web" title="Web Game (HTML5 · Browser · itch.io)"><img src="/img/webgame.svg"
+                alt="Web Game" width="16" height="16"></label>
+            <input type="radio" name="store" id="f-store-console" value="console" form="filterForm">
+            <label for="f-store-console" title="Console: PlayStation · Xbox · Nintendo"><img src="/img/console.svg"
+                alt="Console" width="16" height="16"></label>
+            <input type="radio" name="store" id="f-store-trends" value="trends" form="filterForm">
+            <label for="f-store-trends" title="Google Trends &amp; YouTube Gaming Video"><img src="/img/trends.svg"
+                alt="GG · YouTube" width="16" height="16"></label>
+          </div>
+        </div>
+      </div>
+
+      <form id="filterForm" novalidate>
+        <div class="field">
+          <input type="hidden" name="category" value="">
+          <button type="button" class="select-btn" id="categoryOpen" popovertarget="categoryMenu"
+            aria-label="Chọn thể loại">
+            <span class="select-btn-text">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect width="7" height="7" x="3" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="14" rx="1" />
+                <rect width="7" height="7" x="3" y="14" rx="1" />
+              </svg>
+              <span>Tất cả thể loại</span>
+            </span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="menu genre-menu" id="categoryMenu" popover>
+            <div class="menu-head">
+              <span class="menu-title">Đã chọn 0</span>
+              <button type="button" class="btn-link" data-select-all="0">Bỏ chọn tất cả</button>
+            </div>
+            <div class="genre-search">
+              <input type="search" placeholder="Tìm thể loại, nhóm game, đồ họa..." aria-label="Tìm thể loại"
+                autocomplete="off">
+            </div>
+            <div class="menu-scroll">
+              <div class="menu-items"></div>
+            </div>
+            <div class="menu-foot genre-actions">
+              <button type="button" class="btn btn-secondary" data-cancel>Đóng</button>
+              <button type="button" class="btn btn-primary" data-apply>Áp dụng</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" id="genreField" hidden>
+          <input type="hidden" name="genre" value="">
+          <button type="button" class="select-btn" id="genreOpen" popovertarget="genreMenu"
+            aria-label="Chọn thể loại app">
+            <span class="select-btn-text">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect width="7" height="7" x="3" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="3" rx="1" />
+                <rect width="7" height="7" x="14" y="14" rx="1" />
+                <rect width="7" height="7" x="3" y="14" rx="1" />
+              </svg>
+              <span>Tất cả thể loại</span>
+            </span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="menu" id="genreMenu" popover>
+            <div class="menu-head">
+              <span class="menu-title">Đã chọn 0 / 0</span>
+              <button type="button" class="btn-link" data-select-all="1">Chọn hết</button>
+              <button type="button" class="btn-link" data-select-all="0">Bỏ hết</button>
+            </div>
+            <div class="menu-scroll">
+              <div class="menu-items"></div>
+            </div>
+            <div class="menu-foot"><button type="button" class="btn btn-primary btn-block" data-apply>Áp dụng</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <input type="hidden" name="country" value="">
+          <button type="button" class="select-btn" id="countryOpen" popovertarget="countryMenu"
+            aria-label="Chọn quốc gia">
+            <span class="select-btn-text">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" />
+              </svg>
+              <span>Tất cả quốc gia</span>
+            </span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="menu" id="countryMenu" popover>
+            <div class="menu-head">
+              <span class="menu-title">Đã chọn 0 / 0</span>
+              <button type="button" class="btn-link" data-select-all="1">Chọn hết</button>
+              <button type="button" class="btn-link" data-select-all="0">Bỏ hết</button>
+            </div>
+            <div class="menu-scroll">
+              <div class="menu-items"></div>
+            </div>
+            <div class="menu-foot"><button type="button" class="btn btn-primary btn-block" data-apply>Áp dụng</button>
+            </div>
+          </div>
+        </div>
+
+        <fieldset class="field">
+          <legend>Ngày phát hành</legend>
+          <input type="hidden" name="from" value="">
+          <input type="hidden" name="to" value="">
+          <div class="chip-row">
+            <button type="button" class="chip" data-days="90" aria-pressed="false">3M</button>
+            <button type="button" class="chip" data-days="180" aria-pressed="false">6M</button>
+            <button type="button" class="chip" data-days="365" aria-pressed="false">12M</button>
+            <button type="button" class="chip" data-days="548" aria-pressed="false">18M</button>
+            <button type="button" class="chip chip-more" id="dateCustomOpen" title="Chọn khoảng ngày tùy chỉnh"
+              aria-label="Chọn khoảng ngày tùy chỉnh">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+            </button>
+          </div>
+          <div class="applied" id="dateApplied"></div>
+        </fieldset>
+
+        <fieldset class="field" id="revenueRange">
+          <legend>Doanh thu tháng (USD)</legend>
+          <input type="hidden" name="min_revenue" value="">
+          <input type="hidden" name="max_revenue" value="">
+          <div class="range-inputs">
+            <input type="text" placeholder="Từ" aria-label="Doanh thu tháng từ" autocomplete="off">
+            <span class="muted">–</span>
+            <input type="text" placeholder="Đến" aria-label="Doanh thu tháng đến" autocomplete="off">
+          </div>
+          <div class="range-slider">
+            <input type="range" aria-label="Kéo chọn doanh thu tháng tối thiểu">
+            <input type="range" aria-label="Kéo chọn doanh thu tháng tối đa">
+          </div>
+        </fieldset>
+
+        <fieldset class="field" id="downloadsRange">
+          <legend>Lượt tải tháng</legend>
+          <input type="hidden" name="min_downloads" value="">
+          <input type="hidden" name="max_downloads" value="">
+          <div class="range-inputs">
+            <input type="text" placeholder="Từ" aria-label="Lượt tải tháng từ" autocomplete="off">
+            <span class="muted">–</span>
+            <input type="text" placeholder="Đến" aria-label="Lượt tải tháng đến" autocomplete="off">
+          </div>
+          <div class="range-slider">
+            <input type="range" aria-label="Kéo chọn lượt tải tháng tối thiểu">
+            <input type="range" aria-label="Kéo chọn lượt tải tháng tối đa">
+          </div>
+        </fieldset>
+
+        <fieldset class="field" id="dailyRange">
+          <legend>Lượt tải ngày</legend>
+          <input type="hidden" name="min_daily" value="">
+          <input type="hidden" name="max_daily" value="">
+          <div class="range-inputs">
+            <input type="text" placeholder="Từ" aria-label="Lượt tải ngày từ" autocomplete="off">
+            <span class="muted">–</span>
+            <input type="text" placeholder="Đến" aria-label="Lượt tải ngày đến" autocomplete="off">
+          </div>
+          <div class="range-slider">
+            <input type="range" aria-label="Kéo chọn lượt tải ngày tối thiểu">
+            <input type="range" aria-label="Kéo chọn lượt tải ngày tối đa">
+          </div>
+        </fieldset>
+
+        <button type="reset" class="btn btn-secondary btn-block">Xóa bộ lọc</button>
+      </form>
+
+      <div class="steam-filters" id="steamFilters" hidden></div>
+      <div class="steam-filters" id="webFilters" hidden></div>
+      <div class="steam-filters" id="consoleFilters" hidden></div>
+      <div class="steam-filters" id="trendsFilters" hidden></div>
+
+      <div class="admin-box" id="adminBox" hidden>
+        <button type="button" class="btn btn-secondary btn-block spy-credits" id="spyCredits"
+          title="Bấm để cập nhật số dư credit" hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span class="spy-credits-label">Credit</span>
+          <strong id="spyCreditsValue"></strong>
+        </button>
+        <button type="button" class="btn btn-secondary btn-square" id="adminToolsOpen" title="Admin Tools"
+          aria-label="Admin Tools">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
+
+      <footer class="contact">
+        <p class="contact-title">AppPulse · Local Mode</p>
+        <div class="contact-person">
+          <span class="contact-name">AppPulse Local</span>
+          <a href="#contact" title="Gmail"><img src="/img/gmail.svg" alt="Gmail" width="16" height="16"></a>
+          <a href="#contact" title="Telegram"><img src="/img/telegram.svg" alt="Telegram" width="16" height="16"></a>
+          <a href="#contact" title="Facebook"><img src="/img/facebook.svg" alt="Facebook" width="16" height="16"></a>
+        </div>
+        <a class="contact-bot" href="#bot">
+          <img src="/img/telegram.svg" alt="" width="16" height="16">
+          <span>Telegram Bot</span>
+        </a>
+      </footer>
+    </aside>
+
+    <main class="results" id="results" tabindex="-1">
+      <div class="view-tabs view-tabs-main" id="viewTabs" role="tablist" aria-label="Chế độ xem">
+        <button type="button" class="view-tab" data-view="charts" aria-pressed="true">Tất cả game</button>
+        <button type="button" class="view-tab" data-view="signals" aria-pressed="false">Game nổi bật</button>
+        <button type="button" class="view-tab" data-view="waves" aria-pressed="false">Chủ đề nổi bật</button>
+        <button type="button" class="view-tab" data-view="linked" aria-pressed="false">Store liên kết</button>
+        <button type="button" class="view-tab" data-view="favorites" aria-pressed="false" hidden>Đã lưu</button>
+        <span class="view-shared" id="sharedTab" hidden>
+          <button type="button" class="view-tab" data-view="shared" aria-pressed="false"><span class="view-shared-label"
+              id="sharedTabLabel">Danh sách chia sẻ</span></button>
+          <button type="button" class="view-close" id="sharedClose" aria-label="Đóng danh sách chia sẻ" title="Đóng">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </span>
+      </div>
+
+      <div class="basket-row">
+        <p class="hint" id="basketNote"></p>
+        <input class="table-search" id="linkedQuery" type="search" placeholder="Tìm nhà phát hành hoặc store..."
+          aria-label="Tìm nhà phát hành" autocomplete="off" hidden>
+      </div>
+
+      <div class="results-head" id="resultsHead">
+        <h1 class="results-title" id="resultsTitle"></h1>
+        <p class="results-sub" id="resultsSub"></p>
+        <div class="chip-list" id="activeChips"></div>
+        <div class="chip-list" id="freshBox" hidden>
+          <label class="chip chip-toggle"><input type="checkbox" name="fresh" value="1" form="filterForm">Mới 30
+            ngày</label>
+          <label class="chip chip-toggle"><input type="checkbox" name="fresh" value="latest" form="filterForm">Mới sync
+            gần nhất</label>
+        </div>
+        <label class="chip chip-toggle" id="monthBox"><input type="checkbox" name="month" value="1" form="filterForm">Đã
+          có số tháng này</label>
+        <div class="chip-list playlist-bar" id="playlistBar" hidden></div>
+        <button type="button" class="btn btn-secondary share-open" id="shareOpen" hidden>Chia sẻ</button>
+        <input class="table-search" type="search" name="q" form="filterForm" placeholder="Tìm game hoặc nhà phát hành"
+          aria-label="Tìm game hoặc nhà phát hành" autocomplete="off">
+      </div>
+
+      <div class="table-wrap" id="tableWrap">
+        <div class="loading-bar" aria-hidden="true"></div>
+        <table class="data-table">
+          <thead>
+            <tr id="headRow"></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="signal-table-wrap" id="savedView" hidden></div>
+
+      <div class="signals" id="signalsView" hidden>
+        <div class="signal-bar">
+          <h2 class="results-title" id="signalCount"></h2>
+          <div class="chip-list signal-filters" id="signalFilters" role="group" aria-label="Lọc theo nhóm tín hiệu">
+          </div>
+          <label class="check signal-local"><input type="checkbox" id="signalHideLocal"><span
+              id="signalHideLocalLabel">Ẩn game Trung, Đài, Nhật, Hàn</span></label>
+          <input class="table-search" id="signalQuery" type="search" placeholder="Tìm game hoặc nhà phát hành"
+            aria-label="Tìm trong Game nổi bật" autocomplete="off">
+        </div>
+        <div class="signal-table-wrap" id="signalsBody"></div>
+      </div>
+
+      <div class="table-wrap" id="insightsView" hidden></div>
+
+      <div class="signals" id="miniView" hidden>
+        <div class="view-tabs view-tabs-main" id="miniTabs" role="tablist" aria-label="WeChat · Douyin">
+          <button type="button" class="view-tab" data-mini-tab="top" aria-pressed="true">Bảng xếp hạng</button>
+          <button type="button" class="view-tab" data-mini-tab="saved" aria-pressed="false" hidden>Đã lưu</button>
+        </div>
+        <div class="signal-bar" id="miniBar"></div>
+        <div class="signal-table-wrap" id="miniBody"></div>
+      </div>
+
+      <div class="signals" id="steamView" hidden>
+        <div class="signal-bar" id="steamBar"></div>
+        <div class="signal-table-wrap" id="steamBody"></div>
+        <div class="pager" id="steamPager"></div>
+      </div>
+
+      <div class="signals" id="webView" hidden>
+        <div class="signal-bar" id="webBar"></div>
+        <div class="signal-table-wrap" id="webBody"></div>
+        <div class="pager" id="webPager"></div>
+      </div>
+
+      <div class="signals" id="consoleView" hidden>
+        <div class="signal-bar" id="consoleBar"></div>
+        <div class="signal-table-wrap" id="consoleBody"></div>
+        <div class="pager" id="consolePager"></div>
+      </div>
+
+      <div class="signals" id="trendsView" hidden>
+        <div class="view-tabs view-tabs-main" id="trendsTabs" role="tablist" aria-label="Google Trends &amp; YouTube">
+          <button type="button" class="view-tab" data-trends-tab="youtube" aria-pressed="true">YouTube Gaming
+            Video</button>
+          <button type="button" class="view-tab" data-trends-tab="google" aria-pressed="false">Google Trends</button>
+        </div>
+        <div class="signal-bar" id="trendsBar"></div>
+        <div class="signal-table-wrap" id="trendsBody"></div>
+      </div>
+
+      <div class="state" id="state" hidden></div>
+
+      <div class="results-foot">
+        <div class="pager" id="pager"></div>
+        <span class="sync-note" id="syncNote" hidden></span>
+        <button type="button" class="btn btn-secondary" id="columnsOpen">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <rect width="18" height="18" x="3" y="3" rx="2" />
+            <path d="M9 3v18M15 3v18" />
+          </svg>
+          <span>Cột</span>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Save to playlist popover -->
+  <div class="save-menu" id="saveMenu" popover></div>
+
+  <!-- Game / Publisher / Mini-game / Steam detail drawer -->
+  <dialog class="drawer" id="drawer" aria-labelledby="drawerLabel">
+    <div class="drawer-inner">
+      <div class="drawer-bar">
+        <a class="btn btn-ghost drawer-back" id="drawerBack" href="#" hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span id="drawerBackLabel"></span>
+        </a>
+        <span class="drawer-bar-label" id="drawerLabel">Chi tiết game</span>
+        <button type="button" class="icon-btn" id="drawerClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </div>
+  </dialog>
+
+  <!-- Screenshot & video lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="Xem ảnh và video">
+    <button type="button" class="icon-btn lightbox-close" id="lightboxClose" aria-label="Đóng">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </svg>
+    </button>
+    <button type="button" class="icon-btn lightbox-prev" id="lightboxPrev" aria-label="Trước">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+    </button>
+    <button type="button" class="icon-btn lightbox-next" id="lightboxNext" aria-label="Sau">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </button>
+    <img id="lightboxImg" alt="" hidden>
+    <iframe id="lightboxVideo" allow="autoplay; encrypted-media" allowfullscreen hidden></iframe>
+    <video id="lightboxClip" controls autoplay playsinline hidden></video>
+    <div class="lightbox-count" id="lightboxCount"></div>
+  </dialog>
+
+  <!-- Custom release date range dialog -->
+  <dialog class="modal modal-sm" id="dateDialog" aria-labelledby="dateDialogTitle">
+    <form class="modal-inner" id="dateForm" novalidate>
+      <div class="modal-head">
+        <h2 class="modal-title" id="dateDialogTitle">Khoảng ngày phát hành</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="field-pair">
+        <div class="field"><label for="d-from">Từ ngày</label><input id="d-from" type="text"></div>
+        <div class="field"><label for="d-to">Đến ngày</label><input id="d-to" type="text"></div>
+      </div>
+      <p class="form-error" id="dateError" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close>Hủy</button>
+        <button type="submit" class="btn btn-primary">Áp dụng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Column visibility dialog -->
+  <dialog class="modal modal-sm" id="columnsDialog" aria-labelledby="columnsDialogTitle">
+    <form class="modal-inner" id="columnsForm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="columnsDialogTitle">Hiển thị cột</h2>
+        <button type="button" class="icon-btn" id="columnsClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="check-list" id="columnsList"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="columnsDefault">Mặc định</button>
+        <button type="submit" class="btn btn-primary">Áp dụng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Global Find / Discover game dialog -->
+  <dialog class="modal modal-lg" id="findDialog" aria-labelledby="findTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="findTitle">Tìm game</h2>
+        <button type="button" class="icon-btn" id="findClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="field-error" id="e-find" role="alert" hidden></p>
+      <div class="find-results" id="findResults"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="findSpy" hidden>Tìm thêm trên nguồn trả phí</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Sign-in modal -->
+  <dialog class="modal modal-sm" id="signInDialog" aria-labelledby="signInTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="signInTitle">Đăng nhập để lưu game</h2>
+        <button type="button" class="icon-btn" id="signInClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Đăng nhập để lưu danh sách game yêu thích, tạo playlist và chia sẻ link.</p>
+      <div class="sign-in-google" id="signInButton"></div>
+      <p class="field-error" id="signInError" role="alert" hidden></p>
+    </div>
+  </dialog>
+
+  <!-- Share favorites link dialog -->
+  <dialog class="modal modal-sm" id="shareDialog" aria-labelledby="shareDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="shareDialogTitle">Chia sẻ danh sách đã lưu</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="hint">Bất kỳ ai có link này đều có thể xem các playlist bạn đã lưu (chỉ đọc).</p>
+      <div class="field">
+        <input type="text" class="share-link" id="shareLink" readonly aria-label="Link chia sẻ">
+        <p class="field-error" id="shareError" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="shareRenew">Đổi link mới</button>
+        <button type="button" class="btn btn-primary" id="shareCopy">Copy link</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Admin Tools menu dialog -->
+  <dialog class="modal modal-sm" id="adminDialog" aria-labelledby="adminDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="adminDialogTitle">Admin Tools</h2>
+        <button type="button" class="icon-btn" id="adminClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="admin-tools">
+        <button type="button" class="admin-tool-btn" id="syncOpen" data-tool>
+          <svg class="icon" id="syncIcon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span id="syncOpenLabel">Đồng bộ dữ liệu</span>
+        </button>
+        <button type="button" class="admin-tool-btn" id="pairCheckOpen" data-tool hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+          <span>Kiểm tra ghép cặp Store</span>
+        </button>
+        <button type="button" class="admin-tool-btn" id="visitorsOpen" data-tool hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Truy cập &amp; Người dùng (<span id="visitorsActive">0</span> online)</span>
+        </button>
+        <button type="button" class="admin-tool-btn" id="creditLogOpen" data-tool hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 3v18h18" />
+            <path d="m7 15 4-4 3 3 5-6" />
+          </svg>
+          <span>Lịch sử credit</span>
+        </button>
+        <button type="button" class="admin-tool-btn" id="telegramOpen" data-tool hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m22 2-7 20-4-9-9-4Z" />
+            <path d="M22 2 11 13" />
+          </svg>
+          <span>Telegram Bot</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Sync & Sync History dialog -->
+  <dialog class="modal modal-lg" id="syncDialog" aria-labelledby="syncDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="syncDialogTitle">Đồng bộ dữ liệu</h2>
+        <button type="button" class="icon-btn" id="syncClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="view-tabs sync-tabs" id="syncTabs">
+        <button type="button" class="view-tab" data-tab="sync" aria-pressed="true">Đồng bộ</button>
+        <button type="button" class="view-tab" data-tab="history" aria-pressed="false">Lịch sử</button>
+      </div>
+      <div data-panel="sync">
+        <form id="syncForm">
+          <div class="sync-options">
+            <fieldset class="field">
+              <legend>Loại</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" name="kinds" value="game" checked>Game</label>
+                <label class="check"><input type="checkbox" name="kinds" value="app" checked>App</label>
+                <label class="check"><input type="checkbox" name="kinds" value="mini" checked>WeChat · Douyin</label>
+                <label class="check"><input type="checkbox" name="kinds" value="steam" checked>Steam (SteamDB)</label>
+                <label class="check"><input type="checkbox" name="kinds" value="web" checked>Web Game</label>
+                <label class="check"><input type="checkbox" name="kinds" value="console" checked>Console
+                  (PS/Xbox/Nintendo)</label>
+                <label class="check"><input type="checkbox" name="kinds" value="trends" checked>GG · YouTube</label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Cửa hàng</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" name="stores" value="gp" checked>Google Play</label>
+                <label class="check"><input type="checkbox" name="stores" value="ios" checked>App Store</label>
+              </div>
+              <p class="field-error" id="e-stores" role="alert" hidden></p>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Tự động chạy lịch</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" name="auto" value="spy">AppstoreSpy</label>
+                <label class="check"><input type="checkbox" name="auto" value="orb">Orb</label>
+              </div>
+            </fieldset>
+          </div>
+          <fieldset class="field">
+            <legend>Quốc gia</legend>
+            <div class="sync-countries-actions">
+              <button type="button" class="btn-link" id="syncCheckAll">Chọn tất cả</button>
+              <button type="button" class="btn-link" id="syncUncheckAll">Bỏ chọn tất cả</button>
+            </div>
+            <ul class="sync-countries" id="syncCountries"></ul>
+            <p class="field-error" id="e-countries" role="alert" hidden></p>
+          </fieldset>
+          <div class="sync-progress" id="syncProgress" hidden>
+            <div class="sync-phase" id="syncPhase"></div>
+            <progress id="syncBar" max="100" value="0"></progress>
+            <div class="hint" id="syncCount"></div>
+            <ul class="sync-steps" id="syncSteps"></ul>
+          </div>
+          <p class="form-error" id="syncError" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-secondary" value="orb">Đồng bộ qua Orb</button>
+            <button type="submit" class="btn btn-primary" id="syncStart" value="spy">Đồng bộ</button>
+          </div>
+        </form>
+      </div>
+      <div data-panel="history" hidden>
+        <div class="sync-log" id="syncLogList"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Visitors & Users dialog -->
+  <dialog class="modal modal-xl" id="visitorsDialog" aria-labelledby="visitorsDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="visitorsDialogTitle">Truy cập &amp; Người dùng</h2>
+        <button type="button" class="icon-btn" id="visitorsClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="view-tabs visitors-tabs" id="visitorsTabs">
+        <button type="button" class="view-tab" data-tab="visitors" aria-pressed="true">Đang truy cập</button>
+        <button type="button" class="view-tab" data-tab="users" aria-pressed="false">Người dùng <span class="view-count"
+            id="usersCount"></span></button>
+        <button type="button" class="view-tab" data-tab="visits" aria-pressed="false">Lịch sử ngày</button>
+      </div>
+      <div data-panel="visitors">
+        <p class="hint" id="visitorsSummary"></p>
+        <div class="panel visitors-list" id="visitorsList"></div>
+      </div>
+      <div data-panel="users" hidden>
+        <form class="user-add" id="userAdd">
+          <input type="text" name="email" placeholder="Thêm Gmail được phép truy cập..." aria-label="Thêm Gmail"
+            required autocomplete="off">
+          <button type="submit" class="btn btn-primary">Thêm</button>
+        </form>
+        <div class="panel visitors-list" id="usersList"></div>
+      </div>
+      <div data-panel="visits" hidden>
+        <p class="hint" id="visitsSummary"></p>
+        <div class="panel visitors-list" id="visitsList"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Credit history dialog -->
+  <dialog class="modal modal-xl" id="creditLogDialog" aria-labelledby="creditLogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="creditLogTitle">Lịch sử credit</h2>
+        <button type="button" class="icon-btn" id="creditLogClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="hint" id="creditLogSummary"></p>
+      <div class="panel visitors-list" id="creditLogList"></div>
+    </div>
+  </dialog>
+
+  <!-- Telegram Bot dialog -->
+  <dialog class="modal modal-lg" id="telegramDialog" aria-labelledby="telegramDialogTitle">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 class="modal-title" id="telegramDialogTitle">Telegram Bot</h2>
+        <button type="button" class="icon-btn" id="telegramClose" aria-label="Đóng">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="view-tabs sync-tabs" id="telegramTabs">
+        <button type="button" class="view-tab" data-tab="settings" aria-pressed="true">Cài đặt</button>
+        <button type="button" class="view-tab" data-tab="log" aria-pressed="false">Lịch sử</button>
+      </div>
+      <div data-panel="settings">
+        <p class="hint" id="telegramStatus"></p>
+        <fieldset class="field">
+          <legend>Thông báo sau mỗi lần đồng bộ</legend>
+          <div class="check-row">
+            <label class="check"><input type="checkbox" name="telegramKinds" value="game">Game nổi bật</label>
+            <label class="check"><input type="checkbox" name="telegramKinds" value="app">App nổi bật</label>
+            <label class="check"><input type="checkbox" name="telegramKinds" value="mini">WeChat · Douyin</label>
+            <label class="check"><input type="checkbox" name="telegramKinds" value="steam">Steam</label>
+          </div>
+        </fieldset>
+        <div class="panel visitors-list" id="telegramChats"></div>
+        <form class="telegram-invite" id="telegramInvite">
+          <input type="text" name="who" placeholder="Thêm admin Telegram (@username hoặc link t.me/...)"
+            aria-label="Username Telegram" required autocomplete="off">
+          <button type="submit" class="btn btn-primary">Thêm admin</button>
+        </form>
+      </div>
+      <div data-panel="log" hidden>
+        <div class="panel visitors-list" id="telegramLog"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+
+</html>

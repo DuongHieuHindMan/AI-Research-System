@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AppPulse</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&family=Fira+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .gate { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: var(--space-4); padding: var(--space-4); text-align: center; }
+    .gate .modal-title { margin-bottom: 0; overflow-wrap: anywhere; }
+    .gate-lan { display: grid; gap: var(--space-3); width: min(340px, 100%); margin-top: var(--space-2); text-align: left; }
+    .gate-lan .hint { text-align: center; }
+  </style>
+  <script type="module" src="/gate.js"></script>
+</head>
+<body>
+  <main class="gate">
+    <p class="brand-name"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>AppPulse</p>
+    <h1 class="modal-title" id="gateTitle">Cần đăng nhập để xem</h1>
+    <div class="sign-in-google" id="gateGoogle" hidden></div>
+    <form class="gate-lan" id="gateLan" hidden>
+      <input type="email" name="email" placeholder="Nhập Gmail đã được cấp quyền..." aria-label="Gmail" required autocomplete="email">
+      <input type="password" name="passcode" id="gatePasscode" placeholder="Mã truy cập nội bộ" aria-label="Mã truy cập nội bộ" hidden>
+      <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+      <p class="hint" id="gateLanNote">Chế độ test nội bộ LAN · Chỉ Gmail đã thêm trong Admin Tools mới vào được.</p>
+    </form>
+    <button type="button" class="btn btn-secondary" id="gateSignOut" hidden>Đăng xuất</button>
+    <p class="field-error" id="gateError" role="alert" hidden></p>
+  </main>
+</body>
+</html>
