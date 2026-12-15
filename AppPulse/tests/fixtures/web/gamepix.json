@@ -1,0 +1,58 @@
+{
+ "version": "https://jsonfeed.org/version/1.1",
+ "title": "My GamePix Games",
+ "home_page_url": "https://www.gamepix.com/",
+ "feed_url": "https://feeds.gamepix.com/v2/json/?order=quality&page=1&pagination=12&sid=1",
+ "next_url": "https://feeds.gamepix.com/v2/json/?order=quality&page=2&pagination=12&sid=1",
+ "first_page_url": "https://feeds.gamepix.com/v2/json/?order=quality&page=1&pagination=12&sid=1",
+ "last_page_url": "https://feeds.gamepix.com/v2/json/?order=quality&page=1649&pagination=12&sid=1",
+ "modified": "Tue, 15 Dec 2026 00:05:31 GMT",
+ "items": [
+  {
+   "id": "401685",
+   "title": "Drop Planets",
+   "namespace": "drop-planets",
+   "category": "puzzle",
+   "orientation": "portrait",
+   "quality_score": 0.98235709,
+   "width": 600,
+   "height": 800,
+   "date_modified": "Wed, 29 Jul 2026 08:30:29 GMT",
+   "date_published": "Thu, 21 May 2026 08:01:51 GMT",
+   "banner_image": "https://img.gamepix.com/games/drop-planets/cover/drop-planets.png?w=320",
+   "image": "https://img.gamepix.com/games/drop-planets/icon/drop-planets.png?w=105",
+   "url": "https://play.gamepix.com/drop-planets/embed?sid=1"
+  },
+  {
+   "id": "737HCH",
+   "title": "Prism Match 3D",
+   "namespace": "prism-match-3d",
+   "description": "Dive into a mesmerizing 3D cube universe where vibrant prisms challenge your logic and timing. Rotate and explore intricately designed levels while relaxing your mind. Perfect your skills to conquer endless creative stages, offering a refreshing blend of relaxation and mental exercise.",
+   "category": "match-3",
+   "orientation": "all",
+   "quality_score": 0.97653153,
+   "width": 800,
+   "height": 600,
+   "date_modified": "Fri, 19 Dec 2025 12:08:29 GMT",
+   "date_published": "Wed, 12 Nov 2025 12:34:52 GMT",
+   "banner_image": "https://img.gamepix.com/games/prism-match-3d/cover/prism-match-3d.png?w=320",
+   "image": "https://img.gamepix.com/games/prism-match-3d/icon/prism-match-3d.png?w=105",
+   "url": "https://play.gamepix.com/prism-match-3d/embed?sid=1"
+  },
+  {
+   "id": "AON121",
+   "title": "Ancient Armies vs Modern Weapons",
+   "namespace": "ancient-armies-vs-modern-weapons",
+   "category": "battle",
+   "orientation": "all",
+   "quality_score": 0.96798976,
+   "width": 800,
+   "height": 600,
+   "date_modified": "Wed, 16 Sep 2026 13:19:08 GMT",
+   "date_published": "Wed, 16 Sep 2026 13:19:08 GMT",
+   "banner_image": "https://img.gamepix.com/games/ancient-armies-vs-modern-weapons/cover/ancient-armies-vs-modern-weapons.png?w=320",
+   "image": "https://img.gamepix.com/games/ancient-armies-vs-modern-weapons/icon/ancient-armies-vs-modern-weapons.png?w=105",
+   "url": "https://play.gamepix.com/ancient-armies-vs-modern-weapons/embed?sid=1"
+  }
+ ]
+}

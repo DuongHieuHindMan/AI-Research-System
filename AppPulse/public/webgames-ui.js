@@ -1,6 +1,9 @@
-// Web Game section (GameDistribution HTML5 · FreeToGame Browser · itch.io WebGL/HTML5).
-import { $, api, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+// Web Game section: one sub-tab per game site ("Tất cả" + a tab per source), each with its own search, sort and paging
+// done on the server (GET /api/webgames?site=&q=&sort=&dir=&page=). The drawer adds the same game on other sites and the
+// per-source metric table (compareSection from generic-ui.js, data: GET /api/webgames/ref/:id).
+import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
+import { compareSection } from './generic-ui.js';
 
 const view = $('#webView');
 const bar = $('#webBar');
@@ -10,15 +13,17 @@ const sidebarFilters = $('#webFilters');
 const dialog = $('#drawer');
 const drawerBody = $('#drawerBody');
 
-const SOURCE_LABEL = {
-  gamedistribution: 'GameDistribution',
-  freetogame: 'FreeToGame',
-  itch: 'itch.io',
+const METRIC_LABEL = {
+  plays: 'Lượt chơi', votes: 'Lượt bình chọn', likes: 'Lượt thích', rating: 'Điểm đánh giá (0–100)',
+  quality: 'Điểm chất lượng GamePix (0–100)', votes_30d: 'Phiếu bình chọn trong 30 ngày', rank: 'Hạng trên site',
 };
+const METRIC_ORDER = ['plays', 'votes', 'likes', 'rating', 'quality', 'votes_30d', 'rank'];
 
 const state = {
+  tab: 'all', // 'all' | a site id | 'top' (cross-site ranking from the shared metrics)
+  metric: 'plays',
+  site: '',
   q: '',
-  source: '',
   genre: '',
   sort: 'rank',
   dir: 'asc',
@@ -27,23 +32,34 @@ const state = {
   current: null,
   currentApp: null,
   genres: [],
-  sources: {},
+  sites: [],
+  all: 0,
 };
 
 let reload = () => {};
+let searchTimer = 0;
+const siteName = id => state.sites.find(s => s.id === id)?.label ?? id;
 
 export function readWebParams(params) {
+  state.tab = params.get('tab') || params.get('site') || params.get('source') || 'all';
+  state.metric = params.get('metric') === 'votes' ? 'votes' : 'plays';
+  state.site = state.tab === 'all' || state.tab === 'top' ? '' : state.tab;
   state.q = params.get('q') ?? '';
-  state.source = params.get('source') ?? '';
   state.genre = params.get('genre') ?? '';
   state.sort = params.get('sort') ?? 'rank';
-  state.dir = params.get('dir') === 'desc' ? 'desc' : 'asc';
+  state.dir = params.get('dir') === 'desc' ? 'desc' : params.get('dir') === 'asc' ? 'asc' : (state.sort === 'rank' || state.sort === 'title' ? 'asc' : 'desc');
   state.page = Math.max(1, Number(params.get('page')) || 1);
 }
 
 function webParams() {
   const params = new URLSearchParams({ kind: 'web' });
-  if (state.source) params.set('source', state.source);
+  if (state.tab !== 'all') params.set('tab', state.tab);
+  if (state.tab === 'top') {
+    params.set('metric', state.metric);
+    if (state.q.trim()) params.set('q', state.q.trim());
+    if (state.page > 1) params.set('page', String(state.page));
+    return params;
+  }
   if (state.genre) params.set('genre', state.genre);
   if (state.q.trim()) params.set('q', state.q.trim());
   if (state.sort !== 'rank' || state.dir !== 'asc') {
@@ -59,16 +75,7 @@ function renderSidebar() {
   sidebarFilters.innerHTML = `
     <div class="steam-filter-group">
       <div class="field">
-        <label for="webSource">Nguồn Web Game</label>
-        <select id="webSource">
-          <option value="">Tất cả nguồn</option>
-          <option value="gamedistribution"${state.source === 'gamedistribution' ? ' selected' : ''}>GameDistribution (${state.sources.gamedistribution ?? 0})</option>
-          <option value="freetogame"${state.source === 'freetogame' ? ' selected' : ''}>FreeToGame Browser (${state.sources.freetogame ?? 0})</option>
-          <option value="itch"${state.source === 'itch' ? ' selected' : ''}>itch.io HTML5/WebGL (${state.sources.itch ?? 0})</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="webGenre">Thể loại</label>
+        <label for="webGenre">Thể loại${state.site ? ` · ${esc(siteName(state.site))}` : ''}</label>
         <select id="webGenre">
           <option value="">Tất cả thể loại</option>
           ${state.genres.map(g => `<option value="${esc(g)}"${state.genre === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}
@@ -81,15 +88,13 @@ function renderSidebar() {
 export function initWebGames(load) {
   reload = load;
   sidebarFilters.addEventListener('change', e => {
-    if (e.target.id === 'webSource') state.source = e.target.value;
-    else if (e.target.id === 'webGenre') state.genre = e.target.value;
-    else return;
+    if (e.target.id !== 'webGenre') return;
+    state.genre = e.target.value;
     state.page = 1;
     reload();
   });
   sidebarFilters.addEventListener('click', e => {
     if (!e.target.closest('#webReset')) return;
-    state.source = '';
     state.genre = '';
     state.q = '';
     state.page = 1;
@@ -99,13 +104,21 @@ export function initWebGames(load) {
     if (e.target.id !== 'webQuery') return;
     state.q = e.target.value;
     state.page = 1;
-    reload();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(reload, 300);
   });
   bar.addEventListener('click', async e => {
-    const chip = e.target.closest('[data-web-src]');
-    if (chip) {
-      state.source = state.source === chip.dataset.webSrc ? '' : chip.dataset.webSrc;
-      state.page = 1;
+    const tab = e.target.closest('[data-web-tab]');
+    if (tab) {
+      // each site has its own genres and ranks: a tab switch starts a fresh view
+      const t = tab.dataset.webTab;
+      Object.assign(state, { tab: t, site: t === 'all' || t === 'top' ? '' : t, genre: '', page: 1, sort: 'rank', dir: 'asc' });
+      reload();
+      return;
+    }
+    const metric = e.target.closest('[data-web-metric]');
+    if (metric) {
+      Object.assign(state, { metric: metric.dataset.webMetric, page: 1 });
       reload();
       return;
     }
@@ -132,7 +145,7 @@ export function initWebGames(load) {
     if (sortBtn) {
       const k = sortBtn.dataset.webSort;
       if (state.sort === k) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
-      else [state.sort, state.dir] = [k, k === 'released' ? 'desc' : 'asc'];
+      else [state.sort, state.dir] = [k, k === 'rank' || k === 'title' ? 'asc' : 'desc'];
       state.page = 1;
       reload();
       return;
@@ -174,15 +187,31 @@ export async function loadWebGames() {
   try {
     const query = new URLSearchParams(params);
     query.delete('kind');
+    query.delete('tab');
+    if (state.tab === 'top') {
+      const [data, list] = await Promise.all([api(`/api/webgames/top?${query}`), api('/api/webgames?site=&page_size=1')]);
+      if (reqId !== state.reqId) return;
+      state.sites = list.sites ?? [];
+      state.all = list.all ?? 0;
+      sidebarFilters.hidden = true;
+      renderBar(data);
+      body.innerHTML = data.rows.length
+        ? topHtml(data.rows)
+        : '<p class="signal-empty">Chưa có số liệu lượt chơi / phiếu bầu nào khớp. Bấm Làm mới để tải từ CrazyGames, game-analytics.ru…</p>';
+      pager.innerHTML = data.rows.length ? pagerHtml({ total: data.total, page: data.page, pageSize: data.pageSize, count: data.rows.length }) : '';
+      return;
+    }
+    query.set('site', state.site);
     const data = await api(`/api/webgames?${query}`);
     if (reqId !== state.reqId) return;
     state.genres = data.genres ?? [];
-    state.sources = data.sources ?? {};
+    state.sites = data.sites ?? [];
+    state.all = data.all ?? 0;
     renderSidebar();
     renderBar(data);
     body.innerHTML = data.rows.length
       ? tableHtml(data.rows)
-      : '<p class="signal-empty">Chưa có Web Game nào khớp bộ lọc. Bấm Làm mới để tải từ GameDistribution, FreeToGame và itch.io.</p>';
+      : '<p class="signal-empty">Chưa có Web Game nào khớp bộ lọc. Bấm Làm mới để tải dữ liệu từ các site game.</p>';
     pager.innerHTML = data.rows.length ? pagerHtml({ total: data.total, page: data.page, pageSize: data.pageSize, count: data.rows.length }) : '';
   } catch (err) {
     if (reqId !== state.reqId) return;
@@ -192,16 +221,18 @@ export async function loadWebGames() {
   }
 }
 
-function renderBar({ total, sources }) {
+function renderBar({ total }) {
   const hadFocus = bar.contains(document.activeElement);
-  const chips = Object.entries(SOURCE_LABEL).map(([k, label]) => {
-    const n = sources?.[k] ?? 0;
-    const on = state.source === k;
-    return `<button type="button" class="chip" data-web-src="${k}" aria-pressed="${on}">${esc(label)}<span class="view-count">(${n})</span></button>`;
-  }).join('');
+  const tab = (id, label, n) => `<button type="button" class="chip web-tab" data-web-tab="${esc(id)}" aria-pressed="${state.tab === id}"${n === 0 ? ' data-empty="1"' : ''}>${esc(label)}<span class="view-count">(${n.toLocaleString('en-US')})</span></button>`;
+  const tabs = [tab('all', 'Tất cả', state.all), ...state.sites.map(s => tab(s.id, s.label, s.count)),
+    `<button type="button" class="chip web-tab" data-web-tab="top" aria-pressed="${state.tab === 'top'}" title="Xếp theo số liệu chung của nhiều site (CrazyGames, game-analytics.ru…), so sánh nguồn trong chi tiết">Top theo lượt chơi / phiếu bầu</button>`].join('');
+  const metrics = state.tab === 'top' ? `<div class="chip-list signal-filters" role="group" aria-label="Chỉ số xếp hạng">
+      <button type="button" class="chip" data-web-metric="plays" aria-pressed="${state.metric === 'plays'}">Lượt chơi</button>
+      <button type="button" class="chip" data-web-metric="votes" aria-pressed="${state.metric === 'votes'}">Phiếu bầu</button></div>` : '';
   const refreshBtn = isAdmin ? '<button type="button" class="btn btn-secondary" id="webRefresh">Làm mới</button>' : '';
-  bar.innerHTML = `<h2 class="results-title">${total.toLocaleString('en-US')} Web Game</h2>
-    <div class="chip-list signal-filters">${chips}</div>
+  bar.innerHTML = `<h2 class="results-title">${total.toLocaleString('en-US')} Web Game${state.site ? ` · ${esc(siteName(state.site))}` : state.tab === 'top' ? ' có số liệu' : ''}</h2>
+    <div class="chip-list web-tabs" role="group" aria-label="Chế độ xem Web Game">${tabs}</div>
+    ${metrics}
     ${refreshBtn}
     <input class="table-search" id="webQuery" type="search" placeholder="Tìm Web Game, studio, tag..." aria-label="Tìm Web Game" autocomplete="off" value="${esc(state.q)}">`;
   if (hadFocus) {
@@ -217,31 +248,39 @@ function sortTh(key, label, cls = '') {
   return `<th scope="col"${cls ? ` class="${cls}"` : ''}${ariaSort}><button type="button" class="sort-btn" data-web-sort="${key}">${esc(label)}${icon(active ? (state.dir === 'asc' ? 'up' : 'down') : 'sort')}</button></th>`;
 }
 
+const num = v => (v == null ? NIL : compact(v));
+
 function tableHtml(rows) {
-  return `<table class="data-table signal-table steam-table">
+  const has = k => rows.some(g => g[k] != null);
+  const showPlays = has('plays'), showVotes = has('votes'), showRating = has('rating');
+  return `<table class="data-table signal-table steam-table web-table">
     <thead><tr>
       ${sortTh('rank', 'Hạng', 'num')}
       ${sortTh('title', 'Web Game', 'col-game')}
-      <th scope="col"><span>Nguồn</span></th>
+      ${state.site ? '' : '<th scope="col"><span>Site</span></th>'}
       <th scope="col"><span>Thể loại</span></th>
-      <th scope="col"><span>Nền tảng</span></th>
+      ${showPlays ? sortTh('plays', 'Lượt chơi', 'num') : ''}
+      ${showVotes ? sortTh('votes', 'Bình chọn', 'num') : ''}
+      ${showRating ? sortTh('rating', 'Điểm', 'num') : ''}
       ${sortTh('released', 'Phát hành')}
       <th scope="col"><span>Tags</span></th>
       <th scope="col"><span>Bản Mobile</span></th>
       <th scope="col"><span>Chơi</span></th>
     </tr></thead>
     <tbody>${rows.map(g => `<tr data-href="#web=${encodeURIComponent(g.id)}">
-      <td class="num">#${g.rank}</td>
+      <td class="num">${g.rank < 999 ? `#${g.rank}` : NIL}</td>
       <td class="col-game"><div class="game">
-        <img class="steam-capsule" src="${esc(safeUrl(g.thumbnail))}" alt="" width="80" height="45" loading="lazy">
+        <img class="steam-capsule" src="${esc(safeUrl(g.thumbnail))}" alt="" width="80" height="45" loading="lazy" referrerpolicy="no-referrer">
         <div class="game-text">
           <div class="game-head"><a class="game-title" href="#web=${encodeURIComponent(g.id)}" title="${esc(g.title)}">${esc(g.title)}</a>${copyName(g.title)}</div>
           <div class="game-sub"><span class="dev">${esc(g.developer)}</span></div>
         </div>
       </div></td>
-      <td><span class="badge source-badge" data-source="${esc(g.source)}">${esc(SOURCE_LABEL[g.source] ?? g.source)}</span></td>
+      ${state.site ? '' : `<td><span class="badge source-badge" data-source="${esc(g.source)}">${esc(siteName(g.source))}</span></td>`}
       <td>${esc(g.genre)}</td>
-      <td class="muted">${esc(g.platform)}</td>
+      ${showPlays ? `<td class="num">${num(g.plays)}</td>` : ''}
+      ${showVotes ? `<td class="num">${num(g.votes)}</td>` : ''}
+      ${showRating ? `<td class="num">${g.rating == null ? NIL : esc(g.rating)}</td>` : ''}
       <td>${dateCell(g.released)}</td>
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 3).join(' · ')) || NIL}</td>
       <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
@@ -250,10 +289,38 @@ function tableHtml(rows) {
   </table>`;
 }
 
+// Cross-site ranking: the shared metric (best source per game) + which sites list the game.
+function topHtml(rows) {
+  const cell = m => (m ? `<td class="num" title="Nguồn: ${esc(siteName(m.source))} · ${esc(m.day)}">${num(m.value)}<small class="metric-src">${esc(siteName(m.source))}</small></td>` : `<td class="num">${NIL}</td>`);
+  return `<table class="data-table signal-table steam-table web-table">
+    <thead><tr><th scope="col" class="num">#</th><th scope="col" class="col-game">Web Game</th><th scope="col" class="num">Lượt chơi</th><th scope="col" class="num">Phiếu bầu</th><th scope="col" class="num">Điểm</th><th scope="col">Có trên site</th></tr></thead>
+    <tbody>${rows.map((g, i) => `<tr${g.web_id ? ` data-href="#web=${encodeURIComponent(g.web_id)}"` : ''}>
+      <td class="num">${(state.page - 1) * 50 + i + 1}</td>
+      <td class="col-game"><div class="game">
+        <img class="steam-capsule" src="${esc(safeUrl(g.icon))}" alt="" width="80" height="45" loading="lazy" referrerpolicy="no-referrer">
+        <div class="game-text"><div class="game-head">${g.web_id ? `<a class="game-title" href="#web=${encodeURIComponent(g.web_id)}" title="${esc(g.title)}">${esc(g.title)}</a>` : esc(g.title)}${copyName(g.title)}</div>
+        <div class="game-sub"><span class="dev">${esc(g.developer || g.genre || '')}</span></div></div>
+      </div></td>
+      ${cell(g.metrics.plays)}${cell(g.metrics.votes)}<td class="num">${g.metrics.rating ? esc(g.metrics.rating.value) : NIL}</td>
+      <td>${[...new Set(g.sites)].map(s => `<span class="badge source-badge" data-source="${esc(s)}">${esc(siteName(s))}</span>`).join(' ')}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
 function route() {
   const m = location.hash.match(/^#web=(.+)$/);
   if (!m) return;
   open(decodeURIComponent(m[1]));
+}
+
+// Other sites that list the same game, with each site's own page and its numbers.
+function sitesSection(ref, id) {
+  const others = (ref.sites ?? []).filter(s => s.id !== id);
+  if (!others.length) return '';
+  return `<details class="panel section" open><summary>Cũng có trên ${others.length} site khác</summary><table class="mini-table">
+    <thead><tr><th scope="col">Site</th><th scope="col" class="num">Hạng</th><th scope="col" class="num">Lượt chơi</th><th scope="col" class="num">Bình chọn</th><th scope="col">Trang game</th></tr></thead>
+    <tbody>${others.map(s => `<tr><td><a href="#web=${encodeURIComponent(s.id)}"><span class="badge source-badge" data-source="${esc(s.source)}">${esc(siteName(s.source))}</span></a></td>
+      <td class="num">${s.rank < 999 ? `#${s.rank}` : NIL}</td><td class="num">${num(s.plays)}</td><td class="num">${num(s.votes)}</td>
+      <td>${safeUrl(s.store_url || s.play_url) ? `<a href="${esc(safeUrl(s.store_url || s.play_url))}" target="_blank" rel="noopener noreferrer">Mở${icon('external')}</a>` : NIL}</td></tr>`).join('')}</tbody></table></details>`;
 }
 
 async function open(id) {
@@ -265,11 +332,14 @@ async function open(id) {
   drawerBody.innerHTML = '<div class="detail-skeleton"><span class="skeleton" style="width:45%"></span><span class="skeleton" style="width:80%"></span></div>';
   drawerBody.scrollTop = 0;
   try {
-    const g = await api(`/api/webgames/${encodeURIComponent(id)}`);
+    const [g, ref] = await Promise.all([api(`/api/webgames/${encodeURIComponent(id)}`), api(`/api/webgames/ref/${encodeURIComponent(id)}`)]);
     if (state.current !== id) return;
+    const mine = (ref.sites ?? []).find(s => s.id === id) ?? {};
+    const sourceName = siteName(g.source);
     state.currentApp = { title: g.title, detail: { screenshots: g.screenshots ?? [] } };
+    const kpi = (label, value) => `<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div></div>`;
     drawerBody.innerHTML = `
-      ${g.thumbnail ? `<img class="steam-hero" src="${esc(safeUrl(g.thumbnail))}" alt="${esc(g.title)}">` : ''}
+      ${g.thumbnail ? `<img class="steam-hero" src="${esc(safeUrl(g.thumbnail))}" alt="${esc(g.title)}" referrerpolicy="no-referrer">` : ''}
       <div class="detail-head">
         <div class="detail-main">
           <div class="detail-title-row">
@@ -277,24 +347,33 @@ async function open(id) {
             <h2 class="detail-title" id="drawerTitle" tabindex="-1">${esc(g.title)}</h2>
             ${copyName(g.title)}
           </div>
-          <p class="detail-dev">${esc(g.developer)} · ${esc(g.genre)} · ${esc(g.platform)}</p>
+          <p class="detail-dev">${esc(g.developer || '—')} · ${esc(g.genre)} · ${esc(g.platform)}</p>
           <div class="detail-badges">
-            <span class="badge source-badge" data-source="${esc(g.source)}">${esc(SOURCE_LABEL[g.source] ?? g.source)}</span>
+            <span class="badge source-badge" data-source="${esc(g.source)}">${esc(sourceName)}</span>
             ${(g.tags ?? []).map(tg => `<span class="badge badge-neutral">${esc(tg)}</span>`).join('')}
           </div>
           <div class="detail-links">
-            ${safeUrl(g.play_url) ? `<a href="${esc(safeUrl(g.play_url))}" target="_blank" rel="noopener noreferrer">Chơi / Mở Web Game${icon('external')}</a>` : ''}
+            ${safeUrl(g.play_url) ? `<a href="${esc(safeUrl(g.play_url))}" target="_blank" rel="noopener noreferrer">Chơi / Mở trên ${esc(sourceName)}${icon('external')}</a>` : ''}
             ${safeUrl(g.store_url) && g.store_url !== g.play_url ? `<a href="${esc(safeUrl(g.store_url))}" target="_blank" rel="noopener noreferrer">Trang thông tin${icon('external')}</a>` : ''}
             ${(g.mobiles ?? []).map(m => `<a href="#app=${m.store}:${encodeURIComponent(m.id)}">Bản ${STORE_NAME[m.store]}: ${esc(m.title)}</a>`).join('')}
           </div>
         </div>
       </div>
       <div class="kpis">
-        <div class="kpi"><div class="kpi-label">Nguồn dữ liệu</div><div class="kpi-value">${esc(SOURCE_LABEL[g.source] ?? g.source)}</div></div>
-        <div class="kpi"><div class="kpi-label">Hạng nguồn</div><div class="kpi-value">#${g.rank}</div></div>
-        <div class="kpi"><div class="kpi-label">Ngày phát hành</div><div class="kpi-value">${g.released ? esc(g.released) : NIL}</div></div>
+        ${kpi('Site', esc(sourceName))}
+        ${kpi('Hạng trên site', g.rank < 999 ? `#${g.rank}` : NIL)}
+        ${mine.plays != null ? kpi('Lượt chơi', compact(mine.plays)) : ''}
+        ${mine.votes != null ? kpi('Bình chọn', compact(mine.votes)) : ''}
+        ${mine.rating != null ? kpi('Điểm', esc(mine.rating)) : ''}
+        ${kpi('Ngày phát hành', g.released ? esc(g.released) : NIL)}
       </div>
       <div id="webMedia">${mediaSection(state.currentApp)}</div>
+      ${ref.id ? sitesSection(ref, id) : ''}
+      ${ref.id ? compareSection(ref, {
+        label: m => METRIC_LABEL[m] ?? m, sourceLabel: siteName,
+        order: m => { const i = METRIC_ORDER.indexOf(m); return i < 0 ? 99 : i; },
+        note: 'Mỗi site tự đếm theo cách riêng: số liệu chỉ để so sánh tương đối, không cộng gộp giữa các site. Nhãn "Ước lượng" là số làm tròn của site.',
+      }) : ''}
       ${g.description ? `<details class="panel section" open><summary>Mô tả</summary><p class="desc">${esc(g.description)}</p></details>` : ''}`;
     $('#drawerTitle')?.focus();
   } catch (err) {
@@ -302,4 +381,3 @@ async function open(id) {
     drawerBody.innerHTML = `<div class="state">${icon('alert')}<h2>Không tải được Web Game</h2><p>${esc(err.message)}</p></div>`;
   }
 }
-
