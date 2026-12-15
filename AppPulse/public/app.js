@@ -249,13 +249,19 @@ const categoryLabel = key => key.startsWith('am:') ? key.slice(3) : key.startsWi
 
 // ---------- revenue and downloads ranges (paid) ----------
 
-const RANGE_BOXES = [$('#revenueRange'), $('#downloadsRange'), $('#dailyRange')];
+const RANGE_BOXES = [$('#revenueRange'), $('#installsRange'), $('#dailyRange')];
+// Lifetime total downloads reach into the billions for flagship games and apps.
+const INSTALLS_STOPS = [0, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8, 5e8, 1e9, 2e9, 5e9, 1e10];
 // Installs per day run to about 1.3M (Block Blast!, 09/10/2026), below the monthly figures' scale.
 const DAILY_STOPS = [0, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6];
-const redrawRanges = [initRangeFilter($('#revenueRange')), initRangeFilter($('#downloadsRange')), initRangeFilter($('#dailyRange'), { stops: DAILY_STOPS })];
-const RANGE_KEYS = ['min_revenue', 'max_revenue', 'min_downloads', 'max_downloads', 'min_daily', 'max_daily'];
+const redrawRanges = [
+  initRangeFilter($('#revenueRange')),
+  initRangeFilter($('#installsRange'), { stops: INSTALLS_STOPS }),
+  initRangeFilter($('#dailyRange'), { stops: DAILY_STOPS }),
+];
+const RANGE_KEYS = ['min_revenue', 'max_revenue', 'min_installs', 'max_installs', 'min_daily', 'max_daily'];
 const MONEY_KEYS = new Set(['min_revenue', 'max_revenue']);
-const COUNT_KEYS = new Set(['min_downloads', 'max_downloads', 'min_daily', 'max_daily']);
+const COUNT_KEYS = new Set(['min_installs', 'max_installs', 'min_daily', 'max_daily']);
 
 // Without a working key there are no figures to filter on, so the ranges disappear. A disabled fieldset also keeps
 // a range left in a bookmarked URL from being sent and silently emptying the table.
@@ -269,7 +275,7 @@ function showRanges(on) {
 const CHIP_LABELS = {
   q: 'Tìm', category: t('genre'), genre: t('genre'), country: 'Quốc gia', from: `${t('released')} từ`, to: `${t('released')} đến`,
   min_revenue: `${t('revenueMonth')} ≥`, max_revenue: `${t('revenueMonth')} ≤`,
-  min_downloads: `${t('downloadsMonth')} ≥`, max_downloads: `${t('downloadsMonth')} ≤`,
+  min_installs: `${t('downloadsTotal')} ≥`, max_installs: `${t('downloadsTotal')} ≤`,
   min_daily: 'Lượt tải ngày ≥', max_daily: 'Lượt tải ngày ≤',
 };
 

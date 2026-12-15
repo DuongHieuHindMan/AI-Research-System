@@ -539,6 +539,8 @@ function matchesCategory(app, catTokens) {
   });
 }
 
+const totalDownloads = a => a.downloads_exact ?? a.downloads_lifetime ?? a.installs ?? null;
+
 function sortMetric(row, key) {
   const list = row.listings ?? [row];
   const pickMax = fn => {
@@ -555,7 +557,7 @@ function sortMetric(row, key) {
     case 'title': return (row.title ?? '').toLowerCase();
     case 'beta': return pickMax(l => l.beta);
     case 'released': return pickMax(l => l.released);
-    case 'installs': return pickMax(l => l.downloads_exact ?? l.downloads_lifetime ?? l.installs);
+    case 'installs': return pickMax(totalDownloads);
     case 'ipd':
     case 'daily': return pickMax(l => l.downloads_daily || null);
     case 'revenue':
@@ -932,15 +934,15 @@ export function listApps(params, userEmail) {
 
     const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
     const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
-    const minDl = params.get('min_downloads') ? Number(params.get('min_downloads')) : null;
-    const maxDl = params.get('max_downloads') ? Number(params.get('max_downloads')) : null;
+    const minInstalls = params.get('min_installs') ? Number(params.get('min_installs')) : null;
+    const maxInstalls = params.get('max_installs') ? Number(params.get('max_installs')) : null;
     const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
     const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
 
     if (minRev != null) apps = apps.filter(a => (a.revenue_month ?? 0) >= minRev);
     if (maxRev != null) apps = apps.filter(a => (a.revenue_month ?? 0) <= maxRev);
-    if (minDl != null) apps = apps.filter(a => (a.downloads_month ?? 0) >= minDl);
-    if (maxDl != null) apps = apps.filter(a => (a.downloads_month ?? 0) <= maxDl);
+    if (minInstalls != null) apps = apps.filter(a => { const v = totalDownloads(a); return v != null && v >= minInstalls; });
+    if (maxInstalls != null) apps = apps.filter(a => { const v = totalDownloads(a); return v != null && v <= maxInstalls; });
     if (minDaily != null) apps = apps.filter(a => (a.downloads_daily ?? 0) >= minDaily);
     if (maxDaily != null) apps = apps.filter(a => (a.downloads_daily ?? 0) <= maxDaily);
 
@@ -984,15 +986,15 @@ export function listApps(params, userEmail) {
 
         const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
         const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
-        const minDl = params.get('min_downloads') ? Number(params.get('min_downloads')) : null;
-        const maxDl = params.get('max_downloads') ? Number(params.get('max_downloads')) : null;
+        const minInstalls = params.get('min_installs') ? Number(params.get('min_installs')) : null;
+        const maxInstalls = params.get('max_installs') ? Number(params.get('max_installs')) : null;
         const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
         const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
 
         if (minRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) >= minRev);
         if (maxRev != null) extra = extra.filter(g => (g.revenue_month ?? 0) <= maxRev);
-        if (minDl != null) extra = extra.filter(g => (g.downloads_month ?? 0) >= minDl);
-        if (maxDl != null) extra = extra.filter(g => (g.downloads_month ?? 0) <= maxDl);
+        if (minInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v >= minInstalls; });
+        if (maxInstalls != null) extra = extra.filter(g => { const v = totalDownloads(g); return v != null && v <= maxInstalls; });
         if (minDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) >= minDaily);
         if (maxDaily != null) extra = extra.filter(g => (g.downloads_daily ?? 0) <= maxDaily);
 
@@ -1029,8 +1031,8 @@ export function listSignals(params) {
 
   const minRev = params.get('min_revenue') ? Number(params.get('min_revenue')) : null;
   const maxRev = params.get('max_revenue') ? Number(params.get('max_revenue')) : null;
-  const minDl = params.get('min_downloads') ? Number(params.get('min_downloads')) : null;
-  const maxDl = params.get('max_downloads') ? Number(params.get('max_downloads')) : null;
+  const minInstalls = params.get('min_installs') ? Number(params.get('min_installs')) : null;
+  const maxInstalls = params.get('max_installs') ? Number(params.get('max_installs')) : null;
   const minDaily = params.get('min_daily') ? Number(params.get('min_daily')) : null;
   const maxDaily = params.get('max_daily') ? Number(params.get('max_daily')) : null;
 
@@ -1038,8 +1040,8 @@ export function listSignals(params) {
     if (hideLocal) rows = rows.filter(r => !r.is_local_cjk);
     if (minRev != null) rows = rows.filter(r => r.listings.some(l => (l.revenue_month ?? 0) >= minRev));
     if (maxRev != null) rows = rows.filter(r => r.listings.some(l => (l.revenue_month ?? 0) <= maxRev));
-    if (minDl != null) rows = rows.filter(r => r.listings.some(l => (l.downloads_month ?? 0) >= minDl));
-    if (maxDl != null) rows = rows.filter(r => r.listings.some(l => (l.downloads_month ?? 0) <= maxDl));
+    if (minInstalls != null) rows = rows.filter(r => r.listings.some(l => { const v = totalDownloads(l); return v != null && v >= minInstalls; }));
+    if (maxInstalls != null) rows = rows.filter(r => r.listings.some(l => { const v = totalDownloads(l); return v != null && v <= maxInstalls; }));
     if (minDaily != null) rows = rows.filter(r => r.listings.some(l => (l.downloads_daily ?? 0) >= minDaily));
     if (maxDaily != null) rows = rows.filter(r => r.listings.some(l => (l.downloads_daily ?? 0) <= maxDaily));
   }
