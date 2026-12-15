@@ -1,5 +1,5 @@
 import { loadEnv } from './auth.js';
-import { db, getSetting, parseJson } from './db.js';
+import { db, getSetting, parseJson, setSetting } from './db.js';
 import { fetchAppStoreChart, lookupAppStoreBatch } from './sources/appstore.js';
 import { fetchGooglePlayChart, fetchGooglePlayDetail } from './sources/googleplay.js';
 import { fetchAppAdsTxt, fetchSensorTowerBatch } from './sources/estimates.js';
@@ -1229,6 +1229,78 @@ export async function syncTopMonthlyCharts({
   return { ok, asked, errors };
 }
 
+// ---------- Daily installs: refreshed once a day, never on a page view ----------
+
+const DAILY_COST = 3; // AppstoreSpy charges 3 credits per Google Play installs_daily call
+const DAILY_REFRESH_DEFAULTS = { enabled: true, limit: 40, minReserve: 1000, hour: 6, lastRun: null };
+export const getDailyRefreshConfig = () => ({ ...DAILY_REFRESH_DEFAULTS, ...getSetting('daily_refresh', {}) });
+
+/**
+ * Re-fetches the daily installs of Google Play games that already have them, the stalest first, at most `limit` games
+ * and never below `minReserve` credits. Only the daily series is asked for (3 credits a game); the 12 months stay as they are.
+ */
+export async function refreshDailyInstalls({ limit = 40, minReserve = 1000, concurrency = 2, source = 'sync:daily' } = {}) {
+  const out = { asked: 0, ok: 0, errors: 0, skipped: null };
+  if (!hasSpyApiKey()) return { ...out, skipped: 'no-key' };
+
+  const { remaining } = await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }));
+  let cap = limit;
+  if (remaining != null) cap = Math.min(limit, Math.floor((remaining - minReserve) / DAILY_COST));
+  if (cap <= 0) return { ...out, skipped: `credits ${remaining} <= reserve ${minReserve}` };
+
+  const rows = db.prepare(`
+    SELECT store, id, monthly_json FROM apps
+    WHERE store = 'gp' AND json_extract(monthly_json, '$.daily') IS NOT NULL
+    ORDER BY revenue_month DESC, downloads_month DESC
+  `).all();
+  const dayMs = 20 * 3_600_000; // a game fetched in the last 20 hours is up to date for today
+  const stale = [];
+  for (const r of rows) {
+    const m = parseJson(r.monthly_json, null);
+    const at = Date.parse(m?.dailyFetchedAt ?? m?.fetchedAt ?? '') || 0;
+    if (Date.now() - at >= dayMs) stale.push({ store: r.store, id: r.id, at });
+  }
+  stale.sort((a, b) => a.at - b.at); // never-refreshed first, so every game comes round in turn
+  const targets = stale.slice(0, cap);
+
+  let stop = false;
+  await runPool(targets, concurrency, async item => {
+    if (stop) return;
+    out.asked++;
+    try {
+      await fetchAndSaveSpyChart(item.store, item.id, { includeDaily: true, refreshDaily: true, source });
+      out.ok++;
+    } catch (err) {
+      out.errors++;
+      if (err.status === 402 || err.status === 403) stop = true;
+    }
+  });
+  return out;
+}
+
+let dailyRefreshing = false;
+
+/** Runs the daily refresh if it is on, past its hour and not yet run today; the day is marked first so a crash cannot loop. */
+export async function runDailyRefreshIfDue() {
+  const cfg = getDailyRefreshConfig();
+  const today = new Date().toLocaleDateString('en-CA');
+  if (!cfg.enabled || dailyRefreshing || cfg.lastRun === today || new Date().getHours() < cfg.hour) return null;
+  if (!hasSpyApiKey()) return null;
+  dailyRefreshing = true;
+  try {
+    setSetting('daily_refresh', { ...cfg, lastRun: today });
+    const res = await refreshDailyInstalls({ limit: cfg.limit, minReserve: cfg.minReserve });
+    setSetting('daily_refresh', { ...cfg, lastRun: today, last: { at: new Date().toISOString(), ...res } });
+    console.log('Daily installs refresh:', JSON.stringify(res));
+    return res;
+  } catch (err) {
+    console.error('Daily installs refresh failed:', err.message);
+    return null;
+  } finally {
+    dailyRefreshing = false;
+  }
+}
+
 export async function expandSpyCatalogue({
   stores = ['gp', 'ios'],
   country = 'US',
@@ -1313,6 +1385,10 @@ if (process.argv.includes('--spy-catalogue')) {
   console.log('Starting AppstoreSpy catalogue expansion (GP + iOS games & apps)...');
   const res = await runSpyCatalogueSync();
   console.log('Catalogue sync finished:', JSON.stringify(res, null, 2));
+} else if (process.argv.includes('--refresh-daily')) {
+  const cfg = getDailyRefreshConfig();
+  console.log(`Refreshing daily installs (up to ${cfg.limit} games, keeping ${cfg.minReserve} credits)...`);
+  console.log(JSON.stringify(await refreshDailyInstalls({ limit: cfg.limit, minReserve: cfg.minReserve })));
 } else if (process.argv.includes('--free-only')) {
   console.log('Starting free multi-platform sources sync (Steam, WeChat/Douyin, Web Game, Console, GG/YouTube)...');
   const st = await runFreeSourcesSync();

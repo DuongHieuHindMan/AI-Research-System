@@ -40,7 +40,7 @@ import {
   verifyGoogleCredential,
 } from './src/auth.js';
 import { seedDatabase } from './src/seed.js';
-import { rebuildPairsSignalsWavesAndLinks, runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
+import { getDailyRefreshConfig, rebuildPairsSignalsWavesAndLinks, runDailyRefreshIfDue, runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
 import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './src/sources/appstore.js';
 import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
 import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
@@ -622,7 +622,7 @@ async function handleApi(req, res, urlObj, auth) {
             if (store !== 'gp') return sendJson(res, { error: 'Lượt tải ngày chỉ hỗ trợ Google Play' }, 400);
             const prev = app.monthly ?? {};
             const resDaily = await fetchSpyDaily(id, { source: 'detail', admin: userEmail });
-            next = { ...prev, fetchedAt: resDaily.fetchedAt, daily: resDaily.daily };
+            next = { ...prev, fetchedAt: resDaily.fetchedAt, daily: resDaily.daily, dailyFetchedAt: resDaily.fetchedAt };
             db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, id);
           } else {
             const prev = app.monthly ?? {};
@@ -859,6 +859,22 @@ async function handleApi(req, res, urlObj, auth) {
     setSetting('sync', next);
     return sendJson(res, next);
   }
+  // The once-a-day refresh of Google Play daily installs (3 credits a game): on/off, games a day, credits kept back.
+  if (pathname === '/api/settings/daily-refresh' && method === 'GET') return sendJson(res, getDailyRefreshConfig());
+  if (pathname === '/api/settings/daily-refresh' && method === 'POST') {
+    const b = await readBody(req);
+    const cur = getDailyRefreshConfig();
+    const num = (v, min, max, d) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d);
+    const next = {
+      ...cur,
+      enabled: b.enabled == null ? cur.enabled : Boolean(b.enabled),
+      limit: num(b.limit, 0, 300, cur.limit),
+      minReserve: num(b.minReserve, 0, 1_000_000, cur.minReserve),
+      hour: num(b.hour, 0, 23, cur.hour),
+    };
+    setSetting('daily_refresh', next);
+    return sendJson(res, next);
+  }
   if (pathname === '/api/sync' && method === 'GET') return sendJson(res, syncState);
   if (pathname === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
@@ -1000,4 +1016,9 @@ server.listen(PORT, HOST, () => {
   for (const ip of getLanIps()) {
     console.log(`AppPulse LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }
+  // Daily installs are refreshed at most once a day (see runDailyRefreshIfDue); opening pages never triggers it.
+  const dailyCfg = getDailyRefreshConfig();
+  console.log(`Daily installs refresh: ${dailyCfg.enabled ? `ON, ${dailyCfg.limit} games/day after ${dailyCfg.hour}:00, keeps ${dailyCfg.minReserve} credits` : 'OFF'} (last run ${dailyCfg.lastRun ?? 'never'})`);
+  setTimeout(() => runDailyRefreshIfDue(), 60_000);
+  setInterval(() => runDailyRefreshIfDue(), 30 * 60_000);
 });

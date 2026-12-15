@@ -643,10 +643,11 @@ const inFlightCharts = new Map();
 export function fetchAndSaveSpyChart(store, id, {
   includeDaily = false,
   force = false,
+  refreshDaily = false,
   source = 'detail',
   admin = null,
 } = {}) {
-  const key = `${store}:${id}:${includeDaily ? 1 : 0}:${force ? 1 : 0}`;
+  const key = `${store}:${id}:${includeDaily ? 1 : 0}:${force ? 1 : 0}:${refreshDaily ? 1 : 0}`;
   const existingPromise = inFlightCharts.get(key);
   if (existingPromise) return existingPromise;
 
@@ -662,7 +663,8 @@ export function fetchAndSaveSpyChart(store, id, {
     const hasDaily = Array.isArray(prev.daily) ? prev.daily.length > 0 : Boolean(prev.daily?.ipd?.length);
 
     const needMonths = force || !hasMonths;
-    const needDaily = store === 'gp' && includeDaily && (force || !hasDaily);
+    // `refreshDaily` re-fetches only the daily installs (3 credits), never the 12 months (1 credit); the daily job alone sets it.
+    const needDaily = store === 'gp' && includeDaily && (force || refreshDaily || !hasDaily);
     if (!needMonths && !needDaily) return prev;
 
     const [mRes, dRes] = await Promise.allSettled([
@@ -682,7 +684,7 @@ export function fetchAndSaveSpyChart(store, id, {
       ...prev,
       fetchedAt: monthsData?.fetchedAt ?? dailyData?.fetchedAt ?? prev.fetchedAt ?? new Date().toISOString(),
       ...(monthsData ? { months: monthsData.months } : {}),
-      ...(dailyData ? { daily: dailyData.daily } : {}),
+      ...(dailyData ? { daily: dailyData.daily, dailyFetchedAt: dailyData.fetchedAt } : {}),
     };
     db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, String(id));
     return next;
