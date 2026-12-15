@@ -86972,6 +86972,7 @@
    "web": true,
    "console": true,
    "trends": true,
+   "roblox": true,
    "auto": "spy"
   }
  },

@@ -1,6 +1,7 @@
 // Sync dialog: starts a background sync on the server and polls its progress, and in its second tab lists the runs
 // logged so far. The ticked countries are synced one after another in a single run.
 import { $, api, countryLabel, esc, isOwner, STORE_NAME, toast } from './ui.js';
+import { platformList } from './sections.js';
 
 // The data facts start hidden in the HTML, so the public domain never flashes them
 // before this runs.
@@ -73,9 +74,18 @@ async function saveAuto(e) {
   }
 }
 
+// Platforms the manifest says can be synced get their own box next to Game and App (the ids the server's settings use).
+const syncable = () => platformList().filter(p => p.syncable);
+
+function renderPlatformBoxes() {
+  form.querySelector('input[name="kinds"][value="app"]').closest('.check-row').insertAdjacentHTML('beforeend', syncable().map(p =>
+    `<label class="check" title="${esc(p.sources.map(s => s.label).join(' · '))}"><input type="checkbox" name="kinds" value="${esc(p.id)}" checked>${esc(p.label)}</label>`).join(''));
+}
+
 export function initSync(metaGetter, finishedCallback) {
   getMeta = metaGetter;
   onFinished = finishedCallback;
+  renderPlatformBoxes();
   $('#syncOpen').addEventListener('click', openSyncDialog);
   $('#syncClose').addEventListener('click', () => dialog.close());
   $('#syncCheckAll').addEventListener('click', () => tickCountries(true));
@@ -262,7 +272,8 @@ function runHtml(r, open) {
   const facts = [
     opts.source === 'orb-pull' ? 'Kéo từ orb' : opts.source === 'orb' ? 'Qua orb' : '',
     // Runs before 22/09/2026 synced games only and say nothing of it.
-    [...(opts.kinds ?? []).map(k => KIND_NAME[k] ?? k), ...(opts.mini ? ['WeChat · Douyin'] : []), ...(opts.steam ? ['Steam'] : []), ...(opts.web ? ['Web Game'] : []), ...(opts.console ? ['Console'] : []), ...(opts.trends ? ['GG · YouTube'] : [])].join(' · '),
+    // Platform ids are booleans in the options (rows from before the refactor use the same keys).
+    [...(opts.kinds ?? []).map(k => KIND_NAME[k] ?? k), ...platformList().filter(p => opts[p.id] === true).map(p => p.label)].join(' · '),
     (opts.stores ?? []).map(s => STORE_NAME[s] ?? s).join(' · '),
     (opts.countries ?? []).map(c => c.toUpperCase()).join(', '),
     opts.depth ? `Top ${opts.depth}` : '',
@@ -282,6 +293,18 @@ function runHtml(r, open) {
   </details>`;
 }
 
+// What one platform module reported. Most give [{ source | platform, count, error }]; the mini-game lists (rows with
+// a `list`) and Steam (one object) keep the shapes they were logged in, as do runs from before the refactor.
+function platformRows(p, r) {
+  if (Array.isArray(r)) {
+    return r.map(m => m.list
+      ? [`${MINI_PLATFORM[m.platform] ?? m.platform} · ${MINI_LIST[m.list] ?? m.list}`, `Bảng ngày ${m.day ?? '—'}`, `${num(m.rows)} game`, m.error ?? '']
+      : [`${p.label} · ${p.sources.find(s => s.id === (m.source ?? m.platform))?.label ?? m.source ?? m.platform}`, 'Nguồn miễn phí', `${num(m.count)} mục`, m.error ?? '']);
+  }
+  if (r?.countries) return [[p.label, `Dữ liệu ngày ${r.day ?? '—'} · ${r.countries.length} nước`, `${num(r.lists + (r.charts ?? 0))} bảng · ${num(r.apps)} game`, (r.errors ?? []).join(' · ')]];
+  return [];
+}
+
 // Charts and details come from the stores' own free endpoints; the three spy tasks are the paid queries.
 function resultHtml(result, source) {
   if (!result) return '<p class="hint">Lần đồng bộ này chạy trước khi kết quả từng nguồn được ghi lại.</p>';
@@ -293,14 +316,7 @@ function resultHtml(result, source) {
       [store(d.store), 'Chi tiết game', `${num(d.ok)} / ${num(d.asked)} game`, d.failed ? `${num(d.failed)} lỗi` : '']),
     ...(result.releaseDates ?? []).map(d =>
       [store(d.store), 'Ngày phát hành', `${num(d.ok)} / ${num(d.asked)} quốc gia`, d.failed ? `${num(d.failed)} lỗi` : '']),
-    // The mini-game lists: how many rows each gave, and which of its two sites failed.
-    ...(result.mini ?? []).map(m =>
-      [`${MINI_PLATFORM[m.platform] ?? m.platform} · ${MINI_LIST[m.list] ?? m.list}`, `Bảng ngày ${m.day ?? '—'}`, `${num(m.rows)} game`, m.error ?? '']),
-    // Steam: the lists of every country, then the games they and the indie pool hold.
-    ...(result.steam ? [['Steam', `Dữ liệu ngày ${result.steam.day ?? '—'} · ${result.steam.countries.length} nước`, `${num(result.steam.lists + (result.steam.charts ?? 0))} bảng · ${num(result.steam.apps)} game`, result.steam.errors.join(' · ')]] : []),
-    ...(result.web ?? []).map(w => [`Web Game · ${w.source}`, 'Danh mục miễn phí', `${num(w.count)} game`, w.error ?? '']),
-    ...(result.console ?? []).map(c => [`Console · ${c.platform}`, 'Store chính thức', `${num(c.count)} game`, c.error ?? '']),
-    ...(result.trends ?? []).map(tr => [tr.source, 'Trend & Video', `${num(tr.count)} mục`, tr.error ?? '']),
+    ...platformList().flatMap(p => platformRows(p, result[p.id])),
   ];
   const spyRows = (result.spy ?? []).map(s => [
     store(s.store),

@@ -39,6 +39,7 @@ export function manifest() {
     order: p.order ?? 100,
     api: p.api,
     section: p.section !== false,
+    games: p.inAllGames !== false,   // false = not games (e.g. trend feeds): kept out of game totals
     ui: p.ui ?? null,
     columns: p.columns ?? [],
     syncLabel: p.sync?.label ?? `Đồng bộ ${p.label}`,

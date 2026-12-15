@@ -141,9 +141,9 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 | 2 | Module mẫu: Web Game (sửa lỗi xóa nhầm khi 1 portal lỗi) | ✅ |
 | 3 | Chuyển Steam, Console, Trends, Mini-game sang module | ✅ |
 | 4 | `listExtraPlatformGames`, `getMeta`, ghép mobile → gọi qua registry; xóa code cũ trong `db.js`, `sync.js`, `server.js` | ✅ |
-| 5 | Frontend đọc `/api/platforms`; `generic-ui.js` | ⬜ |
+| 5 | Frontend đọc `/api/platforms`; `generic-ui.js` | ✅ |
 | 6 | Mobile thành module; nguồn ước lượng (Sensor Tower, AppMagic…) thành adapter, ghi `game_metrics` | ✅ |
-| 7 | Nghiệm thu: thêm Roblox chỉ trong `src/modules/roblox/` | ⬜ |
+| 7 | Nghiệm thu: thêm Roblox chỉ trong `src/modules/roblox/` | ✅ |
 
 ## Cách làm việc hằng ngày
 
@@ -158,3 +158,5 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 - 15/12/2026 — Bước 0 xong. Snapshot 29 endpoint GET, chạy 2 lần liên tiếp cho kết quả giống nhau. Khóa `telegram` trong settings chỉ là cấu hình bật/tắt (`ready`, `kinds`), không phải token.
 - 15/12/2026 — Bước 1–4 xong. 5 module (`web`, `steam`, `console`, `trends`, `mini`), 11 nguồn. Đã xóa `src/sources/{steam,minigames,webgames,console,trends}.js`, các hàm `list*` và DDL tương ứng trong `db.js`, các route cũ trong `server.js`, `sync*Source()` trong `sync.js`. Sync miễn phí thật (mạng) trên DB trống: 11/11 nguồn ok, ghi 1,500+ dòng `game_metrics`. Hook mới ngoài kế hoạch: `clearMock()` (Steam xóa dòng demo khi `--clear-mock`). Nền tảng dùng bảng chung chỉ được đếm trong `/api/meta` khi đã có dữ liệu.
 - 15/12/2026 — Bước 6 xong. `src/modules/mobile/` giữ toàn bộ mobile (DDL, route, query, sync, 4 nguồn ước lượng trong `estimates/`); đã xóa `src/sources/`. `db.js` 884 → 158 dòng, `sync.js` 653 → 144, `server.js` 727 → 480, không còn nhắc bảng `apps`/`pairs`/`waves`/`linked_groups` hay fetcher của store. Hook mới: `sync.run`/`sync.steps`, `afterSync`, `meta`, route trả `false`. So sánh server cũ (HEAD) và mới trên 2 bản sao fixture: 48 request ngoài snapshot + 54 request theo quyền (user / chưa đăng nhập) trả về giống hệt. Sync thật `countries=['us']`, top 5: 29 app, 0 lỗi, 96 dòng `game_metrics` mobile. Còn lại ngoài module: `seed.js` ghi thẳng bảng mobile, `DEFAULT_SYNC_CFG` trong `server.js` liệt kê id nền tảng (bị snapshot `/api/settings/sync` khóa), proxy icon Google trong `server.js`.
+- 15/12/2026 — Bước 5 xong. `public/sections.js` dựng mục store-switch, view và nạp `ui.script`/`ui.init` từ manifest (quy ước: module xuất `read*Params`, `reset*`, `load*`); `ui: null` dùng `generic-ui.js` (Roblox). `sync-ui.js` tạo ô chọn nền tảng và dòng lịch sử từ manifest; `STORE_NAME`/`STORE_LOGO` có fallback cho store lạ. `DEFAULT_SYNC_CFG` lấy từ registry (thêm `roblox: true` vào `/api/settings/sync`, snapshot chỉ đổi 1 dòng). Kiểm tra bằng trình duyệt headless trên DB tạm, không có lỗi console ở mọi mục.
+- 15/12/2026 — Bước 7 xong. Commit Roblox chỉ chạm `src/modules/roblox/**` + `tests/roblox.module.test.js` (G1 đạt). Nguồn `search` chạy được (455–461 game, có CCU, like, dislike); `explore` (bảng xếp hạng) và `details` (`games.roblox.com/v1/games` trả placeholder) đang hỏng phía Roblox nên báo lỗi rõ ràng, không ghi số giả. Manifest thêm cờ `games` để mục không phải game (Trends) không bị cộng vào "Số game".

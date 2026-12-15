@@ -27,7 +27,7 @@ import {
 } from './src/auth.js';
 import { seedDatabase } from './src/seed.js';
 import { runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
-import { loadPlatforms } from './src/core/registry.js';
+import { loadPlatforms, platforms } from './src/core/registry.js';
 import { dispatchPlatformRoute, manifest } from './src/core/router.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -337,7 +337,8 @@ async function handleApi(req, res, urlObj, auth) {
   // OWNER-ONLY ADMIN ENDPOINTS
   if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép truy cập tính năng này' }, 403);
 
-  const DEFAULT_SYNC_CFG = { game: true, app: true, mini: true, steam: true, web: true, console: true, trends: true, auto: 'off' };
+  // game and app, then every syncable platform module (same rule as the manifest's `syncable`).
+  const DEFAULT_SYNC_CFG = { game: true, app: true, ...Object.fromEntries(platforms().filter(p => p.sources.length && p.free !== false).map(p => [p.id, true])), auto: 'off' };
   if (pathname === '/api/settings/sync' && method === 'GET') return sendJson(res, { ...DEFAULT_SYNC_CFG, ...getSetting('sync', DEFAULT_SYNC_CFG) });
   if (pathname === '/api/settings/sync' && method === 'POST') {
     const next = { ...DEFAULT_SYNC_CFG, ...getSetting('sync', DEFAULT_SYNC_CFG), ...(await readBody(req)) };
