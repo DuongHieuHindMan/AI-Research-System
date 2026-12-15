@@ -23,7 +23,8 @@ export async function dispatchPlatformRoute(ctx) {
         ctx.json({ error: DENIED[r.role] }, 403);
         return true;
       }
-      await r.handler({ ...ctx, match, platform: p });
+      // A handler that returns false declines: the next matching route, then the caller's own chain, gets the request.
+      if ((await r.handler({ ...ctx, match, platform: p })) === false) continue;
       return true;
     }
   }

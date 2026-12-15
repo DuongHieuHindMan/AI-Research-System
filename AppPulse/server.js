@@ -7,17 +7,10 @@ import {
   DATA_DIR,
   db,
   ensureShareToken,
-  getAppDetail,
-  getDeveloper,
   getMe,
   getMeta,
   getSetting,
-  listApps,
-  listLinked,
-  listSignals,
-  listWaves,
   parseJson,
-  rowToApp,
   setSetting,
 } from './src/db.js';
 import {
@@ -33,10 +26,7 @@ import {
   verifyGoogleCredential,
 } from './src/auth.js';
 import { seedDatabase } from './src/seed.js';
-import { rebuildPairsSignalsWavesAndLinks, runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
-import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './src/sources/appstore.js';
-import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
-import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
+import { runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
 import { loadPlatforms } from './src/core/registry.js';
 import { dispatchPlatformRoute, manifest } from './src/core/router.js';
 
@@ -206,63 +196,6 @@ function getTelegramState() {
   return { ready: Boolean(cfg.ready), kinds: cfg.kinds, chats };
 }
 
-async function importRealApp(store, id, country = 'us') {
-  let detail;
-  if (store === 'gp') {
-    detail = await fetchGooglePlayDetail(id, country);
-  } else {
-    const map = await lookupAppStoreBatch([id], country);
-    detail = map.get(String(id));
-    if (!detail) throw new Error('Không tìm thấy game trên App Store');
-  }
-  const stMap = await fetchSensorTowerBatch(store, [id]);
-  const st = stMap.get(String(id)) || null;
-  const website = detail.website_url || st?.website_url || null;
-  const appAds = website ? await fetchAppAdsTxt(website).catch(() => null) : null;
-  const admob = appAds?.pubs?.length ? { pubs: appAds.pubs.map(p => ({ id: p, owner: detail.developer })), peers: [] } : null;
-  const apk = appAds?.networks?.length ? { engine: null, networks: appAds.networks } : null;
-
-  const rev = st?.revenue ?? 0;
-  const dl = st?.downloads ?? 0;
-  const spy = {
-    revenue_month: rev || null, downloads_month: dl || null, revenue_lifetime: null,
-    downloads_exact: detail.downloads_exact ?? null, downloads_lifetime: detail.downloads_lifetime ?? detail.installs ?? null,
-    downloads_daily: detail.downloads_daily ?? null, released: detail.released ?? null,
-  };
-
-  db.prepare(`
-    INSERT OR REPLACE INTO apps (
-      store, id, kind, title, developer, developer_id, publisher_country, genre,
-      categories_json, taxonomy_json, tags_json, icon, url, bundle_id, country,
-      released, updated, version, score, ratings, ratings_per_day, ratings_method,
-      reviews, price, offers_iap, iap_range, ad_supported, content_rating,
-      installs, installs_text, downloads_exact, downloads_lifetime, downloads_daily,
-      downloads_month, revenue_month, revenue_lifetime, detail_json, spy_json,
-      admob_json, apk_json, sensortower_json, countries_json, fresh, fresh_latest, has_this_month
-    ) VALUES (
-      ?, ?, ?, ?, ?, ?, ?, ?,
-      ?, '{}', '[]', ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?,
-      ?, ?, 0, ?, ?,
-      ?, ?, ?, ?, 1, 1, ?
-    )
-  `).run(
-    store, String(id), detail.kind || 'game', detail.title, detail.developer || '', detail.developer_id || null, st?.publisher_country || null, detail.genre || 'Other',
-    JSON.stringify(detail.categories ?? []), detail.icon || st?.icon_url || '', detail.url || '', detail.bundle_id || String(id), country,
-    detail.released || st?.release_date || null, detail.updated || st?.updated_date || null, detail.version || null,
-    detail.score ?? st?.rating ?? null, detail.ratings ?? st?.rating_count ?? null, detail.ratings_per_day ?? null, detail.ratings_method ?? null,
-    detail.reviews ?? null, detail.price ?? 0, detail.offers_iap ? 1 : 0, detail.iap_range ?? null, detail.ad_supported ? 1 : 0, detail.content_rating ?? null,
-    detail.installs ?? null, detail.installs_text ?? null, detail.downloads_exact ?? null, detail.downloads_lifetime ?? detail.installs ?? null, detail.downloads_daily ?? null,
-    dl, rev, JSON.stringify({ ...(detail.detail ?? {}), websiteUrl: website }), JSON.stringify(spy),
-    admob ? JSON.stringify(admob) : null, apk ? JSON.stringify(apk) : null, st ? JSON.stringify(st) : null,
-    JSON.stringify([country]), (rev > 0 || dl > 0) ? 1 : 0
-  );
-  rebuildPairsSignalsWavesAndLinks();
-  return getAppDetail(store, String(id));
-}
-
 function buildMePayload(auth) {
   const clientId = getGoogleClientId() || 'local-demo';
   const base = auth.user ? getMe(auth.user.email, clientId) : { clientId, role: 'user', user: null, favorites: [], playlists: [] };
@@ -341,16 +274,8 @@ async function handleApi(req, res, urlObj, auth) {
     return sendJson(res, { error: 'Cần đăng nhập bằng tài khoản được cấp quyền' }, 401);
   }
 
-  // Meta & Main lists (allowed for all authorized users)
+  // Meta (allowed for all authorized users); the lists themselves are routes of the platform modules
   if (pathname === '/api/meta' && method === 'GET') return sendJson(res, getMeta(syncState));
-  if (pathname === '/api/apps' && method === 'GET') {
-    const out = listApps(searchParams, userEmail);
-    if (out.error) return sendJson(res, { error: out.error }, out.status ?? 400);
-    return sendJson(res, out);
-  }
-  if (pathname === '/api/signals' && method === 'GET') return sendJson(res, listSignals(searchParams));
-  if (pathname === '/api/waves' && method === 'GET') return sendJson(res, listWaves(searchParams.get('kind') === 'app' ? 'app' : 'game'));
-  if (pathname === '/api/linked' && method === 'GET') return sendJson(res, listLinked());
 
   // Favorites, Playlists & Share
   if (pathname === '/api/favorites' && method === 'POST') {
@@ -393,154 +318,6 @@ async function handleApi(req, res, urlObj, auth) {
     return sendJson(res, { token: ensureShareToken(userEmail, Boolean(renew)) });
   }
 
-  // App detail & live on-demand sources
-  const appMatch = pathname.match(/^\/api\/apps\/(gp|ios)\/([^/]+)(?:\/([a-z-]+))?$/);
-  if (appMatch) {
-    const store = appMatch[1];
-    const id = decodeURIComponent(appMatch[2]);
-    const action = appMatch[3] || null;
-
-    if (!action && method === 'GET') {
-      const detail = getAppDetail(store, id);
-      if (!detail) return sendJson(res, { error: 'Không tìm thấy game trong database' }, 404);
-      return sendJson(res, detail);
-    }
-
-    const row = db.prepare('SELECT * FROM apps WHERE store = ? AND id = ?').get(store, id);
-    if (!row) return sendJson(res, { error: 'Không tìm thấy game' }, 404);
-    const app = rowToApp(row);
-
-    if (action === 'enrich') {
-      if (method === 'GET' && app.enrich) return sendJson(res, app.enrich);
-      if (method === 'GET') return sendJson(res, null);
-      let similar = [];
-      let moreByDeveloper = [];
-      if (store === 'gp') {
-        try {
-          const live = await fetchGooglePlayDetail(id, app.country || 'us');
-          const trackedIds = new Set(db.prepare("SELECT id FROM apps WHERE store = 'gp'").all().map(r => r.id));
-          similar = (live.similar ?? []).map(s => ({ ...s, tracked: trackedIds.has(s.id) }));
-        } catch { /* fallback */ }
-      } else if (app.developer_id) {
-        try {
-          const devApps = await lookupAppStoreDeveloper(app.developer_id, app.country || 'us');
-          moreByDeveloper = devApps.filter(d => d.id !== id).slice(0, 8).map(d => ({ id: d.id, title: d.title, icon: d.icon }));
-        } catch { /* ignore */ }
-      }
-      if (!similar.length) {
-        similar = db.prepare('SELECT * FROM apps WHERE store = ? AND genre = ? AND id != ? ORDER BY revenue_month DESC LIMIT 6').all(store, app.genre, id).map(r => {
-          const g = rowToApp(r);
-          return { id: g.id, title: g.title, icon: g.icon, url: g.url, genre: g.genre, released: g.released, downloads_daily: g.downloads_daily, revenue_month: g.revenue_month, downloads_month: g.downloads_month, tracked: true };
-        });
-      }
-      const enrich = { fetchedAt: new Date().toISOString(), size: app.detail?.sizeBytes ? `${Math.round(app.detail.sizeBytes / 1_048_576)} MB` : null, similar, moreByDeveloper };
-      db.prepare('UPDATE apps SET enrich_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(enrich), store, id);
-      return sendJson(res, enrich);
-    }
-
-    if (action === 'sensortower') {
-      if (app.sensortower && Date.now() - Date.parse(app.sensortower.fetched_at || 0) < 24 * 3600_000) return sendJson(res, app.sensortower);
-      const stMap = await fetchSensorTowerBatch(store, [id]);
-      const st = stMap.get(id) ?? app.sensortower ?? null;
-      if (st) {
-        db.prepare('UPDATE apps SET sensortower_json = ?, revenue_month = COALESCE(?, revenue_month), downloads_month = COALESCE(?, downloads_month) WHERE store = ? AND id = ?')
-          .run(JSON.stringify(st), st.revenue, st.downloads, store, id);
-      }
-      return sendJson(res, st);
-    }
-
-    if (action === 'appmagic') {
-      if (app.appmagic && Date.now() - Date.parse(app.appmagic.fetched_at || 0) < 7 * 24 * 3600_000) return sendJson(res, app.appmagic);
-      const am = await fetchAppMagicInfo(store, id, app.title);
-      if (am) db.prepare('UPDATE apps SET appmagic_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(am), store, id);
-      return sendJson(res, am);
-    }
-
-    if (action === 'apple-ads') {
-      if (store !== 'ios') return sendJson(res, { found: false });
-      if (app.appleAds && !app.appleAds.stale) return sendJson(res, app.appleAds);
-      const ads = await fetchAppleAds(id, app.title);
-      db.prepare('UPDATE apps SET apple_ads_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(ads), store, id);
-      return sendJson(res, ads);
-    }
-
-    if (action === 'meta-ads') return sendJson(res, app.metaAds ?? { found: false });
-    if (action === 'spy-monthly' || action === 'spy-daily') {
-      const monthly = app.monthly;
-      if (!monthly) return sendJson(res, { available: false });
-      const dailyPts = monthly.daily?.ipd ? monthly.daily.ipd.map((ipd, i) => ({
-        date: new Date(Date.parse(`${monthly.daily.start}T00:00:00Z`) + i * monthly.daily.step * 86_400_000).toISOString().slice(0, 10), ipd,
-      })) : [];
-      return sendJson(res, { available: true, fetchedAt: monthly.fetchedAt, months: monthly.months ?? [], daily: dailyPts });
-    }
-
-    if (action === 'developer') {
-      const base = getDeveloper(store, id);
-      if (store === 'ios' && app.developer_id) {
-        try {
-          const liveApps = await lookupAppStoreDeveloper(app.developer_id, app.country || 'us');
-          const byId = new Map(base.games.map(g => [g.id, g]));
-          for (const la of liveApps) {
-            if (!byId.has(la.id)) base.games.push({ id: la.id, title: la.title, icon: la.icon, url: la.url, genre: la.genre, released: la.released, tracked: false });
-          }
-        } catch { /* ignore */ }
-      }
-      return sendJson(res, base);
-    }
-
-    if (action === 'refresh' && method === 'POST') {
-      if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép làm mới dữ liệu' }, 403);
-      try { await importRealApp(store, id, app.country || 'us'); return sendJson(res, { ok: true, errors: [] }); }
-      catch (err) { return sendJson(res, { ok: false, errors: [err.message] }); }
-    }
-
-    if (action === 'delete' && method === 'POST') {
-      if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép xoá game' }, 403);
-      db.prepare('DELETE FROM apps WHERE store = ? AND id = ?').run(store, id);
-      db.prepare('DELETE FROM pairs WHERE (gp_id = ? AND ? = "gp") OR (ios_id = ? AND ? = "ios")').run(id, store, id, store);
-      return sendJson(res, { ok: true });
-    }
-  }
-
-  // Admin+ Search & Track endpoints
-  if (pathname === '/api/find' && method === 'GET') {
-    const rawQ = (searchParams.get('q') ?? '').trim();
-    const idMatch = rawQ.match(/[?&]id=([\w.]+)/) ?? rawQ.match(/\/id(\d+)/);
-    const q = idMatch ? idMatch[1] : rawQ;
-    const ql = q.toLowerCase();
-    const rows = db.prepare('SELECT * FROM apps').all().map(rowToApp)
-      .filter(a => a.title.toLowerCase().includes(ql) || a.id.toLowerCase().includes(ql) || a.developer.toLowerCase().includes(ql))
-      .slice(0, 40)
-      .map(a => ({ store: a.store, id: a.id, title: a.title, developer: a.developer, icon: a.icon, released: a.released, revenue_month: a.revenue_month, downloads_month: a.downloads_month, exact: a.id.toLowerCase() === ql }));
-    return sendJson(res, { q, rows });
-  }
-  if (pathname === '/api/orb-find' && method === 'GET') return sendJson(res, { rows: [] });
-  if (pathname === '/api/discover' && method === 'POST') {
-    if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được tìm kiếm mở rộng' }, 403);
-    const { name, ids, store } = await readBody(req);
-    const term = String(name || ids?.[0] || '').trim();
-    if (!term) return sendJson(res, { rows: [] });
-    const tracked = new Set(db.prepare('SELECT id FROM apps WHERE store = ?').all(store).map(r => r.id));
-    let found = [];
-    if (store === 'ios') {
-      found = /^\d{6,}$/.test(term) ? [...(await lookupAppStoreBatch([term])).values()] : await searchAppStore(term, 'us', 15);
-    } else {
-      if (/^[a-z][\w.]*\.[\w.]+$/i.test(term)) { try { found = [await fetchGooglePlayDetail(term, 'us')]; } catch { found = []; } }
-      else found = await searchGooglePlay(term, 'us');
-    }
-    return sendJson(res, { rows: found.map(r => ({ id: r.id, title: r.title, developer: r.developer, icon: r.icon, released: r.released || null, revenue_month: r.revenue_month || 0, downloads_month: r.downloads_month || 0, tracked: tracked.has(r.id) })) });
-  }
-  if ((pathname === '/api/discover/import' || pathname === '/api/track') && method === 'POST') {
-    if (!isAdmin) return sendJson(res, { error: 'Chỉ Admin trở lên được thêm game' }, 403);
-    const { store, id, country } = await readBody(req);
-    try {
-      const detail = await importRealApp(store, id, country || 'us');
-      return sendJson(res, { ok: true, detailError: null, game: { ...detail.app, tracked: true } });
-    } catch (err) {
-      return sendJson(res, { ok: false, detailError: err.message, error: err.message }, pathname === '/api/track' ? 500 : 200);
-    }
-  }
-
   // Platform modules (src/modules/*) answer their own routes; read routes are open to all authorized users.
   if (pathname === '/api/platforms' && method === 'GET') return sendJson(res, manifest());
   const json = (body, status = 200) => sendJson(res, body, status);
@@ -560,27 +337,6 @@ async function handleApi(req, res, urlObj, auth) {
   // OWNER-ONLY ADMIN ENDPOINTS
   if (!isOwner) return sendJson(res, { error: 'Chỉ Owner được phép truy cập tính năng này' }, 403);
 
-  if (pathname === '/api/pair' && method === 'POST') {
-    const { gp, ios } = await readBody(req);
-    if (!gp || !ios) return sendJson(res, { error: 'Thiếu ID Google Play hoặc App Store' }, 400);
-    db.prepare("INSERT OR REPLACE INTO pairs (gp_id, ios_id, status, pair_group) VALUES (?, ?, 'paired', 'near')").run(gp, ios);
-    return sendJson(res, { ok: true });
-  }
-  if (pathname === '/api/split' && method === 'POST') {
-    const { gp, ios } = await readBody(req);
-    db.prepare("UPDATE pairs SET status = 'split' WHERE gp_id = ? AND ios_id = ?").run(gp, ios);
-    return sendJson(res, { ok: true });
-  }
-  if (pathname === '/api/pair-check' && method === 'GET') {
-    return sendJson(res, { rows: db.prepare("SELECT gp_id AS gp, ios_id AS ios, pair_group AS \"group\" FROM pairs WHERE status = 'candidate'").all() });
-  }
-  if (pathname === '/api/pair-check' && method === 'POST') {
-    const { gp, ios, verdict } = await readBody(req);
-    db.prepare('UPDATE pairs SET status = ? WHERE gp_id = ? AND ios_id = ?').run(verdict === 'pair' ? 'paired' : 'split', gp, ios);
-    return sendJson(res, { ok: true });
-  }
-  if (pathname === '/api/pair-check/signals' && method === 'GET') return sendJson(res, { description: 0.35, screenshots: 1, studioPairs: 0 });
-
   const DEFAULT_SYNC_CFG = { game: true, app: true, mini: true, steam: true, web: true, console: true, trends: true, auto: 'off' };
   if (pathname === '/api/settings/sync' && method === 'GET') return sendJson(res, { ...DEFAULT_SYNC_CFG, ...getSetting('sync', DEFAULT_SYNC_CFG) });
   if (pathname === '/api/settings/sync' && method === 'POST') {
@@ -592,11 +348,10 @@ async function handleApi(req, res, urlObj, auth) {
   if (pathname === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
     if (!syncState.running) {
-      runRealSync({
-        countries: Array.isArray(body.countries) && body.countries.length ? body.countries : ['us'],
-        stores: Array.isArray(body.stores) && body.stores.length ? body.stores : ['gp', 'ios'],
-        limitPerChart: 35,
-      }).catch(err => console.error('Real sync error:', err));
+      // Options go to the platforms' own sync.run as they are; an empty list means that platform's default.
+      const list = v => (Array.isArray(v) && v.length ? v : undefined);
+      runRealSync({ countries: list(body.countries), stores: list(body.stores), limitPerChart: 35 })
+        .catch(err => console.error('Real sync error:', err));
     }
     return sendJson(res, syncState);
   }
@@ -608,8 +363,6 @@ async function handleApi(req, res, urlObj, auth) {
     return sendJson(res, { runs });
   }
 
-  if (pathname === '/api/spy/credits' && method === 'GET') return sendJson(res, getSetting('credits', { remaining: 0 }));
-  if (pathname === '/api/spy/credits/log' && method === 'GET') return sendJson(res, { rows: db.prepare('SELECT * FROM credit_log ORDER BY id DESC LIMIT 100').all() });
   if (pathname === '/api/visitors' && method === 'GET') {
     const activeMinutes = 5;
     const cutoff = Date.now() - activeMinutes * 60_000;

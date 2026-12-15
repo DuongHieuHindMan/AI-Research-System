@@ -27,6 +27,14 @@ src/
     index.js            khai báo nền tảng (hợp đồng bên dưới)
     sources/*.js        mỗi file 1 nguồn
     repo.js             query riêng của nền tảng (nếu có)
+  modules/mobile/       Google Play + App Store (màn hình gốc, không phải 1 mục): không dùng sources/, tự đồng bộ bằng sync.run
+    index.js            khai báo + DDL apps, pairs, waves, linked_groups, credit_log
+    routes.js           mọi endpoint mobile (/api/apps…, /api/signals, /api/pair…, /api/spy/credits…)
+    repo.js             listApps, listSignals, listWaves, listLinked, getAppDetail, getDeveloper, mobileMeta
+    sync.js             runStoreSync (sync.run), upsertAppRow, importRealApp, rebuildPairsSignalsWavesAndLinks (afterSync)
+    lib/*.js            fetcher của store (appstore.js, googleplay.js); KHÔNG đặt trong sources/ vì registry coi đó là nguồn của runner
+    estimates.js        quét estimates/, ghi cột cũ + game_metrics
+    estimates/*.js      mỗi file 1 nguồn ước lượng (sensortower, app-ads, appmagic, apple-ads)
 public/
   app.js                đọc /api/platforms để dựng các mục, không viết cứng danh sách nền tảng
   generic-ui.js         giao diện mặc định cho nền tảng không có UI riêng
@@ -51,23 +59,75 @@ export default {
 export default {
   id: 'web', label: 'Web Game', order: 30,
   api: 'webgames',                  // tiền tố /api/<api> (giữ tương thích URL cũ)
+  free: false,                      // tùy chọn: sync miễn phí (runner nguồn) bỏ qua nền tảng này
+  section: false,                   // tùy chọn: không phải 1 mục trên giao diện (manifest trả section: false)
   migrate(db) {},                   // tạo bảng riêng (nếu có)
-  sync: { label: 'Đồng bộ Web Game (…)', save(results, ctx) {} },  // không có save → lưu vào bảng chung games
+  sync: {
+    label: 'Đồng bộ Web Game (…)',
+    save(results, ctx) {},          // không có save → lưu vào bảng chung games
+    run(ctx) {},                    // tùy chọn: tự đồng bộ, KHÔNG qua runner nguồn (chỉ chạy trong sync đầy đủ)
+    steps: 4,                       // tùy chọn, đi kèm run: số bước tiến độ mà run báo (mặc định 1)
+  },
+  afterSync(ctx) {},                // tùy chọn: sau khi MỌI nền tảng đồng bộ xong (cả sync đầy đủ lẫn sync miễn phí)
+  clearMock() {},                   // tùy chọn: xóa dữ liệu demo khi sync với --clear-mock
   metricsOf(item) {},               // tùy chọn: { rank: 3, ccu: 1200 } → ghi vào game_metrics theo ngày
-  routes: [{ method: 'GET', path: /^\/api\/webgames$/, handler: ctx => ctx.json(...) }],
+  routes: [{ method: 'GET', path: /^\/api\/webgames$/, role: 'owner', handler: ctx => ctx.json(...) }],
   listItems() {},                   // mục "Tất cả game"
-  counts() {},                      // { web: 145 } cho /api/meta
+  counts() {},                      // { web: 145 } cho /api/meta (extraCounts)
+  meta() {},                        // tùy chọn: { fields: {...}, games: n } cho /api/meta
   linkMobile(index) {},             // ghép với game mobile sau khi đồng bộ
   ui: { script: './webgames-ui.js', init: 'initWebGames' },  // không có → generic-ui.js
   columns: [{ metric: 'rank', label: 'Hạng' }],               // cho generic-ui
 };
 ```
 
+Các hook thêm ở bước 6 (lõi và `src/sync.js` gọi chúng, không nhắc tên nền tảng nào):
+
+- **`sync.run(ctx)`** — `ctx = { platform, options, settings, state, result, record, logStep }`.
+  `options`: nguyên những gì `runRealSync(options)` nhận (`countries`, `stores`, `limitPerChart`, `clearMock`…), nền tảng tự đặt mặc định.
+  `settings`: cấu hình `sync` trong bảng settings. `state`: `syncState` (nền tảng tự tăng `step`, đặt `phase`, `total`, `done`, `errors`).
+  `result`: object sẽ ghi vào `sync_runs.result_json` (mobile điền `charts`, `details`, `spy`). `record`: object gộp vào `sync_runs.options_json` (mobile điền `kinds`, `stores`, `countries`, `depth`). `logStep(phase, done, total, errors, t0)`: thêm 1 dòng vào log.
+  Thứ tự của `runRealSync`: `clearMock()` của mọi nền tảng (nếu có cờ) → mọi `sync.run` → mọi nền tảng miễn phí qua runner → mọi `afterSync`. Tắt một nền tảng bằng `settings[<id>] = false`.
+- **`afterSync(ctx)`** — `ctx = { platform, state }`. Mobile dùng để ghép cặp store, tính tín hiệu, wave, store liên kết rồi gọi `linkMobile` của mọi nền tảng.
+- **`meta()`** — trả `{ fields, games }`: `fields` được trộn thẳng vào `/api/meta`, `games` cộng vào `totalGames`. Mobile trả `counts`, `appCounts`, `categories`, `gameTaxonomy`, `appGenres`, `signals`, `spy`.
+- **Route trả `false`** — handler trả đúng `false` nghĩa là "không phải của tôi": router thử route kế tiếp, rồi tới chuỗi còn lại của `server.js` (403 Owner hoặc 404).
+- **`role: 'owner' | 'admin'`** trên route — router tự trả 403 với đúng câu của `server.js`.
+
+### Hợp đồng nguồn ước lượng — `src/modules/mobile/estimates/<provider>.js`
+
+Thêm/đổi nguồn ước lượng (Appfigures…) = thêm 1 file; `estimates.js` quét thư mục, không có danh sách nào phải sửa.
+
+```js
+export default {
+  id: 'sensortower',            // a-z và "-": là `source` trong game_metrics và là URL /api/apps/:store/:id/<id>
+  label: 'Sensor Tower',        // tùy chọn (mặc định = id)
+  order: 10,                    // tùy chọn, thứ tự chạy (mặc định 100)
+  mode: 'both',                 // 'batch' = chạy trong sync cho mọi app | 'on-demand' = chỉ khi mở chi tiết | 'both'
+  async fetch(apps, progress) { // apps: [{ store, id, title, developer, website_url, … }]
+    return new Map();           // Map<`${store}:${id}`, data>; progress (tùy chọn): đặt .total, tăng .done
+  },
+  metrics(data, app) {},        // tùy chọn: { downloads_month, revenue_month, … } → game_metrics (platform 'mobile', game_id `${store}:${id}`, source = id)
+  kind: 'estimate',             // tùy chọn: kind của các metric trên (mặc định 'estimate'; app-ads dùng 'exact')
+  apply(app, data) {},          // tùy chọn, chỉ trong sync/import: chép số vào app TRƯỚC khi ghi dòng (revenue_month, downloads_month, publisher_country…)
+  column: 'sensortower_json',   // tùy chọn: cột cũ của bảng apps mà UI còn đọc; cũng là cache khi gọi on-demand
+  columns(data, app) {},        // tùy chọn: { <cột của apps>: giá trị } nếu cần ghi khác `{ [column]: JSON }`
+  isFresh(cached) {},           // tùy chọn, on-demand: true → trả cache, không gọi mạng
+  stores: ['ios'],              // tùy chọn, on-demand: store được hỗ trợ; store khác nhận `unsupported`
+  unsupported: { found: false },
+  task: 'metrics',              // tùy chọn, batch: ghi 2 dòng { store, task, apps, asked } vào result.spy (lịch sử sync)
+  phase: 'Lấy ước tính…',       // tùy chọn, batch: tên bước hiển thị khi sync
+};
+```
+
+- Trong sync: mỗi nguồn `batch`/`both` là 1 bước; nguồn ném lỗi bị bỏ qua (tính 1 lỗi), không dừng sync. Sau khi mọi nguồn chạy xong mới ghi dòng `apps`, rồi ghi cột cũ (`columns`, chỉ với nguồn KHÔNG có `apply`: nguồn có `apply` đã được `upsertAppRow` ghi) và `game_metrics`.
+- On-demand: cache còn mới → trả cache; không thì `fetch([app])`, ghi `columns` + `game_metrics`, trả dữ liệu mới (hoặc cache cũ nếu nguồn không trả gì).
+
 ### Dữ liệu
 
 - **Bảng riêng của nền tảng cũ** (`steam_games`, `web_games`, `console_games`, `minigames`, `google_trends`, `youtube_videos`, `apps`…) giữ nguyên để API và UI không đổi, nhưng **do module tạo** (`migrate`), không còn nằm trong `db.js`.
 - **Nền tảng mới** (Roblox…) không cần bảng riêng: dùng `games` + `game_metrics`.
 - **`game_metrics(platform, game_id, source, metric, value, kind, day)`**: 1 giá trị/ngày cho mỗi game × nguồn × chỉ số. `kind` ∈ `exact | estimate | rank | band`. Đây là lịch sử mà trước đây bị mất vì mỗi lần sync xóa rồi ghi lại.
+- **Mobile** ghi thêm vào `game_metrics` từ bước 6: `platform = 'mobile'`, `game_id = '<store>:<id>'`, `source` = id nguồn ước lượng (`sensortower`: `downloads_month`, `revenue_month` kind `estimate`; `app-ads`: `admob_pubs`, `ad_networks` kind `exact`; `appmagic`, `apple-ads` khi gọi on-demand). Các cột cũ (`sensortower_json`, `appmagic_json`, `apple_ads_json`, `admob_json`, `apk_json`) vẫn được ghi vì UI còn đọc.
 - **`source_runs`**: log từng nguồn mỗi lần sync (ok/lỗi, số dòng, thời gian).
 
 Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 1 bảng `games` chung và chưa làm bảng `game_links`, vì đổi cấu trúc đó làm thay đổi output API mà UI đang đọc. Có thể làm sau khi UI chuyển sang đọc `game_metrics`.
@@ -82,7 +142,7 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 | 3 | Chuyển Steam, Console, Trends, Mini-game sang module | ✅ |
 | 4 | `listExtraPlatformGames`, `getMeta`, ghép mobile → gọi qua registry; xóa code cũ trong `db.js`, `sync.js`, `server.js` | ✅ |
 | 5 | Frontend đọc `/api/platforms`; `generic-ui.js` | ⬜ |
-| 6 | Mobile thành module; nguồn ước lượng (Sensor Tower, AppMagic…) thành adapter, ghi `game_metrics` | ⬜ |
+| 6 | Mobile thành module; nguồn ước lượng (Sensor Tower, AppMagic…) thành adapter, ghi `game_metrics` | ✅ |
 | 7 | Nghiệm thu: thêm Roblox chỉ trong `src/modules/roblox/` | ⬜ |
 
 ## Cách làm việc hằng ngày
@@ -97,3 +157,4 @@ Khác với bản kế hoạch trong chat: chưa thay các bảng riêng bằng 
 
 - 15/12/2026 — Bước 0 xong. Snapshot 29 endpoint GET, chạy 2 lần liên tiếp cho kết quả giống nhau. Khóa `telegram` trong settings chỉ là cấu hình bật/tắt (`ready`, `kinds`), không phải token.
 - 15/12/2026 — Bước 1–4 xong. 5 module (`web`, `steam`, `console`, `trends`, `mini`), 11 nguồn. Đã xóa `src/sources/{steam,minigames,webgames,console,trends}.js`, các hàm `list*` và DDL tương ứng trong `db.js`, các route cũ trong `server.js`, `sync*Source()` trong `sync.js`. Sync miễn phí thật (mạng) trên DB trống: 11/11 nguồn ok, ghi 1,500+ dòng `game_metrics`. Hook mới ngoài kế hoạch: `clearMock()` (Steam xóa dòng demo khi `--clear-mock`). Nền tảng dùng bảng chung chỉ được đếm trong `/api/meta` khi đã có dữ liệu.
+- 15/12/2026 — Bước 6 xong. `src/modules/mobile/` giữ toàn bộ mobile (DDL, route, query, sync, 4 nguồn ước lượng trong `estimates/`); đã xóa `src/sources/`. `db.js` 884 → 158 dòng, `sync.js` 653 → 144, `server.js` 727 → 480, không còn nhắc bảng `apps`/`pairs`/`waves`/`linked_groups` hay fetcher của store. Hook mới: `sync.run`/`sync.steps`, `afterSync`, `meta`, route trả `false`. So sánh server cũ (HEAD) và mới trên 2 bản sao fixture: 48 request ngoài snapshot + 54 request theo quyền (user / chưa đăng nhập) trả về giống hệt. Sync thật `countries=['us']`, top 5: 29 app, 0 lỗi, 96 dòng `game_metrics` mobile. Còn lại ngoài module: `seed.js` ghi thẳng bảng mobile, `DEFAULT_SYNC_CFG` trong `server.js` liệt kê id nền tảng (bị snapshot `/api/settings/sync` khóa), proxy icon Google trong `server.js`.

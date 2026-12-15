@@ -20,6 +20,19 @@ export function collectListItems(excludeId) {
     .flatMap(p => p.listItems ? p.listItems() : (p.sync?.save ? [] : genericListItems(p)));
 }
 
+/** Every platform's meta() merged: `fields` go into /api/meta as they are, `games` is added to the game total. */
+export function collectMeta() {
+  const fields = {};
+  let games = 0;
+  for (const p of platforms()) {
+    const m = p.meta?.();
+    if (!m) continue;
+    Object.assign(fields, m.fields);
+    games += m.games ?? 0;
+  }
+  return { fields, games };
+}
+
 /** { counts: {key: n}, games: n } — `games` sums only platforms that count toward the game total. */
 export function collectCounts(excludeId) {
   const counts = {};
