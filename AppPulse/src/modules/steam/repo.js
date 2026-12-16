@@ -67,7 +67,8 @@ export async function getSteamGame(id) {
   }
   return {
     id: r.id, title: r.title, developer: r.developer, capsule: r.capsule ?? steamImg(r.id), hero: r.hero ?? steamImg(r.id),
-    released: r.released, price: r.price, review_summary: r.review_summary, review_tone: r.review_tone,
+    released: r.released, ...(r.last_update ? { updated: r.last_update, updated_title: r.last_update_title, updated_url: r.last_update_url } : {}),
+    price: r.price, review_summary: r.review_summary, review_tone: r.review_tone,
     review_count: r.review_count, tags, ccu: r.ccu, owners_est: r.owners_est,
     revenue_est: r.revenue_est, mobiles: parseJson(r.mobiles_json, []), ranks: parseJson(r.ranks_json, []),
     screenshots: shots.length ? shots : [steamImg(r.id), steamImg(r.id, 'capsule_616x353.jpg')], description: r.description,
@@ -91,7 +92,7 @@ export const TABS = [
 
 // Sort key -> SQL. Missing values go last either way; ties fall back to the list rank, then the title.
 const SORT_SQL = {
-  rank: 'l.rank', title: 'g.title COLLATE NOCASE', price: 'g.price', released: 'g.released', ccu: 'g.ccu', owners: 'g.owners_est',
+  rank: 'l.rank', title: 'g.title COLLATE NOCASE', price: 'g.price', released: 'g.released', updated: 'g.last_update', ccu: 'g.ccu', owners: 'g.owners_est',
   revenue: 'g.revenue_est', reviews: 'g.review_count', copies: 'g.copies_est',
 };
 
@@ -104,12 +105,12 @@ function topTags() {
 }
 
 const rowOf = r => ({
-  id: r.id, title: r.title, developer: r.developer, capsule: r.capsule || steamImg(r.id), released: r.released, price: r.price ?? 0, base_price: r.base_price, discount_pct: r.discount_pct ?? 0,
+  id: r.id, title: r.title, developer: r.developer, capsule: r.capsule || steamImg(r.id), released: r.released, updated: r.last_update, updated_title: r.last_update_title, updated_url: r.last_update_url, price: r.price ?? 0, base_price: r.base_price, discount_pct: r.discount_pct ?? 0,
   review_summary: r.review_summary, review_tone: r.review_tone, review_count: r.review_count, tags: parseJson(r.tags_json, []),
   ccu: r.ccu, ccu_src: r.ccu_src, owners_est: r.owners_est, revenue_est: r.revenue_est, copies_est: r.copies_est, copies_src: r.copies_src,
   mobiles: parseJson(r.mobiles_json, []), rank: r.rank ?? null,
 });
-const COLS = 'g.id, g.title, g.developer, g.capsule, g.released, g.price, g.base_price, g.discount_pct, g.review_summary, g.review_tone, g.review_count, g.tags_json, g.ccu, g.ccu_src, g.owners_est, g.revenue_est, g.copies_est, g.copies_src, g.mobiles_json';
+const COLS = 'g.id, g.title, g.developer, g.capsule, g.released, g.last_update, g.last_update_title, g.last_update_url, g.price, g.base_price, g.discount_pct, g.review_summary, g.review_tone, g.review_count, g.tags_json, g.ccu, g.ccu_src, g.owners_est, g.revenue_est, g.copies_est, g.copies_src, g.mobiles_json';
 
 /**
  * GET /api/steam?tab=<id>&q=&tag=&tone=&sort=&dir=&page= : one list (or the whole catalog) filtered, sorted and paged in SQL.
@@ -131,7 +132,7 @@ export function listSteamTab(params, p) {
   if (q) { where.push("(g.title LIKE ? ESCAPE '!' OR g.developer LIKE ? ESCAPE '!')"); args.push(like(q), like(q)); }
   const cond = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const col = SORT_SQL[sort];
-  const order = `${['released', 'copies'].includes(sort) ? `${col} IS NULL, ` : ''}${col} ${dir}, ${tab.list ? 'l.rank' : 'g.rowid'}`; // the last key is unique and index-ordered: no sort of the 100k+ ties
+  const order = `${['released', 'updated', 'copies'].includes(sort) ? `${col} IS NULL, ` : ''}${col} ${dir}, ${tab.list ? 'l.rank' : 'g.rowid'}`; // the last key is unique and index-ordered: no sort of the 100k+ ties
 
   const total = db.prepare(`SELECT COUNT(*) AS n ${from} ${cond}`).get(...args).n;
   const rows = db.prepare(`SELECT ${COLS}${tab.list ? ', l.rank AS rank' : ''} ${from} ${cond} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE).map(rowOf);

@@ -26,6 +26,7 @@ export function parse(xml, feed = 'popular', offset = 0) {
       play_url: link,
       store_url: link,
       released: toIsoDay(tagText(block, 'pubDate')),
+      updated: toIsoDay(tagText(block, 'updateDate')),
       rank: offset + idx + 1,
       ranked: feed === 'popular',
       tags: [...new Set([feed === 'popular' ? 'Popular' : 'New', ...bracketTags])].slice(0, 5),

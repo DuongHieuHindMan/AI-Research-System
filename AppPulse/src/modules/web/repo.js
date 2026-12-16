@@ -13,6 +13,7 @@ const toGame = r => ({
   play_url: r.play_url || '',
   store_url: r.store_url || '',
   released: r.released,
+  ...(r.updated ? { updated: r.updated } : {}), // only when known: the snapshot of the unfilled fixture stays as it was
   rank: r.rank ?? 999,
   tags: parseJson(r.tags_json, []),
   screenshots: parseJson(r.screenshots_json, []),
@@ -61,7 +62,7 @@ export function listWebGames(params, sourceIds) {
   return { total: rows.length, page, pageSize, genres, sources, rows: rows.slice((page - 1) * pageSize, page * pageSize) };
 }
 
-const SORT = { rank: 'rank', title: 'title COLLATE NOCASE', released: 'released', plays: 'plays', votes: 'votes', rating: 'rating' };
+const SORT = { rank: 'rank', title: 'title COLLATE NOCASE', released: 'released', updated: 'updated', plays: 'plays', votes: 'votes', rating: 'rating' };
 
 /**
  * GET /api/webgames?site=<id|''>&q=&genre=&sort=&dir=&page=&page_size= : one site's listings (or all sites), paged in SQL.
@@ -99,7 +100,7 @@ export function getWebGame(id) {
   // Detail returns raw columns (no list defaults), as the old /api/webgames/:id did.
   return {
     id: r.id, source: r.source, title: r.title, developer: r.developer, genre: r.genre, platform: r.platform,
-    thumbnail: r.thumbnail, play_url: r.play_url, store_url: r.store_url, released: r.released, rank: r.rank,
+    thumbnail: r.thumbnail, play_url: r.play_url, store_url: r.store_url, released: r.released, ...(r.updated ? { updated: r.updated } : {}), rank: r.rank,
     tags: parseJson(r.tags_json, []), screenshots: parseJson(r.screenshots_json, []),
     description: r.description, mobiles: parseJson(r.mobiles_json, []),
   };

@@ -1,7 +1,7 @@
 // Web Game section: one sub-tab per game site ("Tất cả" + a tab per source), each with its own search, sort and paging
 // done on the server (GET /api/webgames?site=&q=&sort=&dir=&page=). The drawer adds the same game on other sites and the
 // per-source metric table (compareSection from generic-ui.js, data: GET /api/webgames/ref/:id).
-import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
 import { compareSection } from './generic-ui.js';
 
@@ -263,6 +263,7 @@ function tableHtml(rows) {
       ${showVotes ? sortTh('votes', 'Bình chọn', 'num') : ''}
       ${showRating ? sortTh('rating', 'Điểm', 'num') : ''}
       ${sortTh('released', 'Phát hành')}
+      ${has('updated') ? sortTh('updated', 'Cập nhật') : ''}
       <th scope="col"><span>Tags</span></th>
       <th scope="col"><span>Bản Mobile</span></th>
       <th scope="col"><span>Chơi</span></th>
@@ -282,6 +283,7 @@ function tableHtml(rows) {
       ${showVotes ? `<td class="num">${num(g.votes)}</td>` : ''}
       ${showRating ? `<td class="num">${g.rating == null ? NIL : esc(g.rating)}</td>` : ''}
       <td>${dateCell(g.released)}</td>
+      ${has('updated') ? `<td>${dateCell(g.updated)}</td>` : ''}
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 3).join(' · ')) || NIL}</td>
       <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
       <td>${safeUrl(g.play_url) ? `<a class="ext-pill" href="${esc(safeUrl(g.play_url))}" target="_blank" rel="noopener noreferrer">Mở${icon('external')}</a>` : NIL}</td>
@@ -366,6 +368,7 @@ async function open(id) {
         ${mine.votes != null ? kpi('Bình chọn', compact(mine.votes)) : ''}
         ${mine.rating != null ? kpi('Điểm', esc(mine.rating)) : ''}
         ${kpi('Ngày phát hành', g.released ? esc(g.released) : NIL)}
+        ${g.updated ? kpi('Cập nhật gần nhất', `${esc(g.updated)} · ${esc(relativeAge(g.updated))} · Nguồn: ${esc(sourceName)}`) : ''}
       </div>
       <div id="webMedia">${mediaSection(state.currentApp)}</div>
       ${ref.id ? sitesSection(ref, id) : ''}

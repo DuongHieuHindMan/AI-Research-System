@@ -1,7 +1,7 @@
 // Steam section: chip sub-tabs per list/source (Tất cả, Most Played, CCU live, Top Sellers, New & Trending, SteamSpy ...) and
 // "Top ước lượng" (games ranked by a third party's copies-sold / revenue estimate, every source side by side).
 // Data: GET /api/steam?tab=<id>, GET /api/steam/top, GET /api/steam/ref/:id (per-source numbers for the compare drawer).
-import { $, api, compact, copyName, COUNTRY_NAMES, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+import { $, api, compact, copyName, COUNTRY_NAMES, dateCell, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
 import { compareSection } from './generic-ui.js';
 
@@ -275,7 +275,8 @@ function tableHtml(rows, { sources }) {
       ${sortTh('owners', 'Lượt sở hữu', 'num')}
       ${sortTh('copies', 'Số bản bán', 'num')}
       ${sortTh('revenue', 'Doanh thu ước tính', 'num')}
-      ${sortTh('released', 'Phát hành', 'num')}
+      ${sortTh('released', 'Phát hành')}
+      ${sortTh('updated', 'Cập nhật')}
       <th scope="col"><span>SteamDB</span></th>
       <th scope="col"><span>Bản Mobile</span></th>
     </tr></thead>
@@ -289,7 +290,8 @@ function tableHtml(rows, { sources }) {
       <td class="num" data-field="downloads" title="Nguồn: SteamSpy (khoảng sở hữu, lấy điểm giữa) · ước lượng của bên thứ ba">${g.owners_est ? `<i class="metric-estimate">~${compact(g.owners_est)}</i>` : NIL}</td>
       <td class="num" data-field="downloads"${g.copies_src ? ` title="Nguồn: ${esc(srcName(g.copies_src, sources))} · ước lượng của bên thứ ba, chỉ để tham khảo"` : ''}>${g.copies_est ? `<i class="metric-estimate">~${compact(g.copies_est)}</i><small class="metric-src">${esc(srcName(g.copies_src, sources))}</small>` : NIL}</td>
       <td class="num" data-field="revenue" title="Rất thô: lượt sở hữu × giá × 0.65 (game miễn phí: CCU × 450). Xem Top ước lượng để có số của bên phân tích.">${g.revenue_est ? `<i class="metric-estimate">~${money(g.revenue_est)}</i>` : NIL}</td>
-      <td class="num">${g.released ? esc(g.released) : NIL}</td>
+      <td>${dateCell(g.released)}</td>
+      <td${g.updated_title ? ` title="Nguồn: Steam News · ${esc(g.updated_title)}"` : ''}>${dateCell(g.updated)}</td>
       <td><a class="ext-pill" href="https://steamdb.info/app/${encodeURIComponent(g.id)}/charts/" target="_blank" rel="noopener noreferrer" title="Xem biểu đồ CCU & giá trên SteamDB">SteamDB${icon('external')}</a></td>
       <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
     </tr>`).join('')}</tbody>
@@ -401,6 +403,7 @@ async function open(id) {
         <div class="kpi"><div class="kpi-label">Đánh giá Steam</div><div class="kpi-value"><span class="steam-review" data-tone="${esc(g.review_tone)}">${esc(g.review_summary)}</span></div><div class="kpi-note">${full(g.review_count)} đánh giá</div></div>
         <div class="kpi"><div class="kpi-label">Giá</div><div class="kpi-value">${g.price ? `$${g.price.toFixed(2)}` : 'Miễn phí'}</div></div>
         <div class="kpi"><div class="kpi-label">Ngày phát hành</div><div class="kpi-value">${g.released ? esc(g.released) : NIL}</div><div class="kpi-note">${esc(relativeAge(g.released))}</div></div>
+        ${g.updated ? `<div class="kpi"><div class="kpi-label">Cập nhật gần nhất</div><div class="kpi-value">${esc(g.updated)}</div><div class="kpi-note">${esc(relativeAge(g.updated))} · ${safeUrl(g.updated_url) ? `<a href="${esc(safeUrl(g.updated_url))}" target="_blank" rel="noopener noreferrer">Steam News: “${esc(g.updated_title)}”${icon('external')}</a>` : `Steam News: “${esc(g.updated_title)}”`}</div></div>` : ''}
       </div>
       <div id="steamMedia">${mediaSection(state.currentApp)}</div>
       ${ranks}

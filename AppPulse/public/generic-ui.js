@@ -1,10 +1,12 @@
 // Default section UI for a platform whose manifest has ui = null: a sortable table of its manifest columns, search,
 // paging, and a detail panel (latest metrics + a small history per metric). Data: GET /api/<api>, GET /api/<api>/:id.
-import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, toast } from './ui.js';
+import { $, api, compact, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, toast } from './ui.js';
 
 const KIND = {
   exact: ['Chính xác', 'badge-ok'], estimate: ['Ước lượng', 'badge-warn'], rank: ['Hạng', 'badge-neutral'], band: ['Khoảng', 'badge-warn'],
 };
+// The game's own dates (server-sorted): released, and updated when a source knows it (extra.updated + extra.updated_src).
+const DATES = [{ metric: 'released', label: 'Phát hành' }, { metric: 'updated', label: 'Cập nhật' }];
 const isGuess = m => m.kind === 'estimate' || m.kind === 'band';
 
 // kind 'estimate' is marked with "~" (italic), a folded band reads min–max, 'rank' reads #n, anything else is a plain compact figure.
@@ -95,7 +97,7 @@ export function createGenericUi(p) {
 
   const read = q => {
     state.q = q.get('q') ?? '';
-    state.sort = columns.some(c => c.metric === q.get('sort')) ? q.get('sort') : defaultSort;
+    state.sort = [...columns, ...DATES].some(c => c.metric === q.get('sort')) ? q.get('sort') : defaultSort;
     state.dir = q.get('dir') === 'asc' || q.get('dir') === 'desc' ? q.get('dir') : defaultDir(state.sort);
     state.page = Math.max(1, Number(q.get('page')) || 1);
   };
@@ -112,7 +114,7 @@ export function createGenericUi(p) {
   };
 
   const tableHtml = rows => `<table class="data-table signal-table steam-table">
-    <thead><tr><th scope="col"><span>Game</span></th><th scope="col"><span>Thể loại</span></th>${columns.map(sortTh).join('')}</tr></thead>
+    <thead><tr><th scope="col"><span>Game</span></th><th scope="col"><span>Thể loại</span></th>${DATES.filter(d => rows.some(g => g[d.metric])).map(sortTh).join('')}${columns.map(sortTh).join('')}</tr></thead>
     <tbody>${rows.map(g => ({ ...g, metrics: folded(g.metrics) })).map(g => `<tr data-href="#${p.id}=${encodeURIComponent(g.id)}">
       <td><div class="game">
         ${iconHtml(g)}
@@ -122,6 +124,7 @@ export function createGenericUi(p) {
         </div>
       </div></td>
       <td>${g.genre ? esc(g.genre) : NIL}</td>
+      ${DATES.filter(d => rows.some(r => r[d.metric])).map(d => `<td>${dateCell(g[d.metric])}</td>`).join('')}
       ${columns.map(c => cell(g.metrics[c.metric])).join('')}
     </tr>`).join('')}</tbody></table>`;
 
@@ -194,6 +197,7 @@ export function createGenericUi(p) {
             <h2 class="detail-title" id="drawerTitle" tabindex="-1">${esc(g.title)}</h2>${copyName(g.title)}
           </div>
           <p class="detail-dev">${[g.developer, g.genre, g.released].filter(Boolean).map(esc).join(' · ')}</p>
+          ${g.updated ? `<p class="detail-dev">Cập nhật ${esc(g.updated)} (${esc(relativeAge(g.updated))}) · Nguồn: ${safeUrl(g.extra?.links?.[g.extra.updated_src]) ? `<a href="${esc(safeUrl(g.extra.links[g.extra.updated_src]))}" target="_blank" rel="noopener noreferrer">${esc(sourceLabel(g.extra.updated_src))}${icon('external')}</a>` : esc(sourceLabel(g.extra?.updated_src ?? ''))}</p>` : ''}
           <div class="detail-links">${safeUrl(g.url) ? `<a href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener noreferrer">Mở trên ${esc(p.label)}${icon('external')}</a>` : ''}</div>
         </div></div>
         <div class="kpis">${latest.map(([m, v]) => `<div class="kpi"><div class="kpi-label">${esc(label(m))}</div><div class="kpi-value">${formatMetric(v)}</div><div class="kpi-note">${esc(sourceLabel(v.source ?? ''))} · ${esc(v.day ?? '')}</div></div>`).join('') || '<p class="hint">Chưa có số liệu.</p>'}</div>

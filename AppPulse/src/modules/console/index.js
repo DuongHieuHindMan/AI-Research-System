@@ -37,6 +37,8 @@ export default {
 
   migrate(db) {
     db.exec(`
+  -- Module-owned crawl cursors (PS release dates): written by save() only when the source answered.
+  CREATE TABLE IF NOT EXISTS console_state (key TEXT PRIMARY KEY, value TEXT);
   CREATE TABLE IF NOT EXISTS console_games (
     platform TEXT NOT NULL,
     id TEXT NOT NULL,
@@ -73,6 +75,7 @@ export default {
     save(results, ctx) {
       const nowIso = new Date().toISOString();
       const del = db.prepare('DELETE FROM console_games WHERE platform = ?');
+      const putState = db.prepare('INSERT OR REPLACE INTO console_state (key, value) VALUES (?, ?)');
       const ins = db.prepare(`
         INSERT OR REPLACE INTO console_games (
           platform, id, title, publisher, genre, sub_platforms_json, cover, hero, released,
@@ -83,6 +86,7 @@ export default {
       for (const r of results) {
         if (r.source.shared || r.error || !r.items.length) continue;
         for (const p of new Set(r.items.map(g => g.platform))) del.run(p);
+        for (const [k, v] of Object.entries(r.raw?.state ?? {})) putState.run(k, String(v));
         for (const g of r.items) {
           ins.run(
             g.platform, g.id, g.title, g.publisher, g.genre, JSON.stringify(g.sub_platforms), g.cover, g.hero, g.released,
@@ -93,7 +97,7 @@ export default {
       }
       const shared = results.filter(r => r.source.shared);
       if (shared.length) saveGeneric(shared, ctx);
-      return { report: results.map(r => ({ platform: r.source.label, count: r.items.length, error: r.error })) };
+      return { report: results.map(r => ({ platform: r.source.label, count: r.items.length, error: r.error, ...(r.raw?.note ? { note: r.raw.note } : {}) })) };
     },
   },
 

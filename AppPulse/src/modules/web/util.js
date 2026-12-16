@@ -35,7 +35,7 @@ export function toIsoDay(str) {
   if (!str) return null;
   const ms = Date.parse(str);
   if (!Number.isFinite(ms)) return null;
-  return new Date(ms).toLocaleDateString('en-CA');
+  return new Date(ms).toISOString().slice(0, 10); // UTC day: the feeds are GMT, a local day shifted late-evening posts by one
 }
 
 /** Body of a URL; 429/503 wait (Retry-After, max 30 s) and retry twice; other failures throw with `.status`. */
@@ -89,6 +89,6 @@ export async function paged(fetchPage, { max = Infinity, delayMs = 200, concurre
 
 /** A web_games listing with defaults. stats: { metric: [value, kind] } become metrics of the shared tables. */
 export const row = (source, o) => ({
-  developer: '', genre: '', platform: 'HTML5', thumbnail: '', play_url: '', store_url: '', released: null, rank: 999,
+  developer: '', genre: '', platform: 'HTML5', thumbnail: '', play_url: '', store_url: '', released: null, updated: null, rank: 999,
   tags: [], screenshots: [], description: '', stats: {}, ...o, source,
 });

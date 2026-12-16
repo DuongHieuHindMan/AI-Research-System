@@ -57,11 +57,15 @@ export function latestMetrics(p, ids = null) {
   return by;
 }
 
-const toGame = (r, metrics) => ({
-  id: r.id, title: r.title, developer: r.developer, genre: r.genre, released: r.released,
-  url: r.url, icon: r.icon, source: r.source, first_seen: r.first_seen, updated_at: r.updated_at,
-  extra: parseJson(r.extra_json, {}), metrics: metrics ?? {},
-});
+// `updated` = the game's own last update (not the row's `updated_at`), kept in extra.updated by sources that know it; only present when known.
+const toGame = (r, metrics) => {
+  const extra = parseJson(r.extra_json, {});
+  return {
+    id: r.id, title: r.title, developer: r.developer, genre: r.genre, released: r.released, ...(extra.updated ? { updated: extra.updated } : {}),
+    url: r.url, icon: r.icon, source: r.source, first_seen: r.first_seen, updated_at: r.updated_at,
+    extra, metrics: metrics ?? {},
+  };
+};
 
 export function listGeneric(p, params) {
   const q = (params.get('q') ?? '').trim().toLowerCase();

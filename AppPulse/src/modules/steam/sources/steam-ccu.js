@@ -47,7 +47,7 @@ export async function run(ids, { limit = CONCURRENCY, deadline = Infinity, max =
   let next = 0, failed = 0;
   const worker = async w => {
     while (next < total && Date.now() < deadline) {
-      while (w >= gate.limit) await sleep(200); // a worker above the (lowered) limit idles
+      while (w >= gate.limit && next < total && Date.now() < deadline) await sleep(200); // a worker above the (lowered) limit idles until the list ends
       if (next >= total || Date.now() >= deadline) break;
       const id = ids[next++], ccu = await measure(id, gate);
       if (ccu == null) failed++; else done.push([id, ccu]);

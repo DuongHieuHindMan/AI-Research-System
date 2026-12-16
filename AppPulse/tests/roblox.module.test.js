@@ -165,6 +165,7 @@ test('roblox/ccucheck: 3 unsigned requests, place ids re-keyed to universe ids, 
 
   const saved = process.env.CCUCHECK_API_KEY;
   delete process.env.CCUCHECK_API_KEY;
+  process.env.APPPULSE_CCUCHECK_DETAILS = '0'; // /games/{id} reads are tested in release-dates.test.js
   try {
     const out = await withFetch((url, init) => {
       if (url.startsWith('https://ccucheck.com/api/v1/')) {
@@ -185,7 +186,7 @@ test('roblox/ccucheck: 3 unsigned requests, place ids re-keyed to universe ids, 
     assert.deepEqual(m.rank_top_earning, [5, 'rank']);
     assert.deepEqual(m.rank_top_playing_now, [3, 'rank']);
     assert.equal(m.likes, undefined, 'votes need /games/{id}, which is only read with a key');
-  } finally { if (saved != null) process.env.CCUCHECK_API_KEY = saved; }
+  } finally { delete process.env.APPPULSE_CCUCHECK_DETAILS; if (saved != null) process.env.CCUCHECK_API_KEY = saved; }
 });
 
 test('roblox/rotrends + creatorexchange: recorded JSON -> metrics, estimates marked, changed shape rejected', () => {

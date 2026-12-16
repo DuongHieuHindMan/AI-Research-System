@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.APPPULSE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'apppulse-console-'));
+process.env.APPPULSE_PS_DATES_PER_SYNC = '0'; // product pages are tested in release-dates.test.js
 const { db } = await import('../src/db.js');
 const { default: consoleMod } = await import('../src/modules/console/index.js');
 consoleMod.migrate(db);
@@ -246,7 +247,7 @@ const seq = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 test('console/ps: pages of 100 until totalCount; Free-to-Play first, rank = place in the store order, duplicates dropped', async () => {
   const lists = { [F2P]: seq('f', 120), [BEST]: [...seq('f', 20), ...seq('b', 210)] }; // Best Sellers repeats 20 free games
   const items = await offline(psRoute(lists), async calls => {
-    const out = await psStore.fetch();
+    const out = (await psStore.fetch({ db })).items;
     assert.equal(calls.length, 2 + 3, '120 -> 2 pages, 230 -> 3 pages');
     assert.ok(calls.every(u => JSON.parse(new URL(u).searchParams.get('variables')).pageArgs.size === 100));
     return out;
@@ -260,8 +261,8 @@ test('console/ps: pages of 100 until totalCount; Free-to-Play first, rank = plac
 
 test('console/ps: a failing page fails the source (old rows stay); a stale category id is reported, not silently empty', async () => {
   const lists = { [F2P]: seq('f', 120), [BEST]: seq('b', 230) };
-  await assert.rejects(offline(psRoute(lists, [BEST, 200]), () => psStore.fetch()), /HTTP 404/);
-  await assert.rejects(offline(psRoute({ [F2P]: seq('x', 50), [BEST]: seq('x', 50) }), () => psStore.fetch()), /không có game mới/);
+  await assert.rejects(offline(psRoute(lists, [BEST, 200]), () => psStore.fetch({ db })), /HTTP 404/);
+  await assert.rejects(offline(psRoute({ [F2P]: seq('x', 50), [BEST]: seq('x', 50) }), () => psStore.fetch({ db })), /không có game mới/);
   const kept = consoleMod.sync.save([res('ps', [])]);
   assert.equal(kept.report[0].count, 0);
   assert.ok(ids('ps').length > 0, 'a source that failed hands save() no items: the previous rows stay');

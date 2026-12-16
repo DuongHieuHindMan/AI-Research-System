@@ -1,6 +1,7 @@
 // PlayStation Store US: every product of two store categories, paged through categoryGridRetrieve. A page that fails
 // fails the whole source (save() then keeps the previous rows) instead of storing a truncated catalog.
 import { fetchAllPages, getJson, parseDiscountPct, parsePriceUsd } from '../util.js';
+import { fillDates } from '../ps-dates.js';
 
 const PAGE_SIZE = 100; // the largest `size` the API accepts (probed 2026-12-15)
 const CONCURRENCY = 3; // pages in flight at once (no 429 seen at 3)
@@ -80,6 +81,9 @@ export default {
   id: 'ps',
   label: 'PlayStation (PS5/PS4)',
   order: 10,
-  timeoutMs: 600000, // ~105 requests at 3 in flight: about 40 s measured; room for retries and a slow day
-  fetch: () => fetchPlayStationGames(),
+  timeoutMs: 600000 + 300000, // ~105 list requests at 3 in flight (about 40 s) + up to APPPULSE_PS_DATES_BUDGET_S (300) of product pages
+  async fetch({ db }) {
+    const items = await fetchPlayStationGames();
+    return { items, ...await fillDates(db, items) }; // state + note go to save() through the runner's raw result
+  },
 };

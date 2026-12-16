@@ -12,6 +12,7 @@ const ADDED = {
   genre: 'TEXT', publisher: 'TEXT', base_price: 'REAL', discount_pct: 'INTEGER', positive: 'INTEGER', negative: 'INTEGER',
   playtime_avg: 'INTEGER', copies_est: 'INTEGER', copies_src: 'TEXT', revenue_sales_est: 'INTEGER', revenue_src: 'TEXT',
   ccu_src: 'TEXT', details_at: 'TEXT', synced_at: 'TEXT',
+  last_update: 'TEXT', last_update_title: 'TEXT', last_update_url: 'TEXT', news_at: 'TEXT', // steam-news: newest patch post (date, title, link) + when it was checked
 };
 // When several sources report a figure that fills one column, the earlier source in the list wins (any source fills an empty one).
 const PRIORITY = {
@@ -103,7 +104,8 @@ const steam = {
         review_summary = COALESCE(?, review_summary), review_tone = COALESCE(?, review_tone), review_count = COALESCE(?, review_count),
         positive = COALESCE(?, positive), negative = COALESCE(?, negative), tags_json = COALESCE(?, tags_json),
         owners_est = COALESCE(?, owners_est), playtime_avg = COALESCE(?, playtime_avg), details_at = COALESCE(?, details_at),
-        ranks_json = COALESCE(?, ranks_json), synced_at = ? WHERE id = ?`);
+        ranks_json = COALESCE(?, ranks_json), last_update = COALESCE(?, last_update), last_update_title = COALESCE(?, last_update_title),
+        last_update_url = COALESCE(?, last_update_url), news_at = COALESCE(?, news_at), synced_at = ? WHERE id = ?`);
       const setCcu = db.prepare('UPDATE steam_games SET ccu = ?, ccu_src = ? WHERE id = ?');
       const setCopies = db.prepare('UPDATE steam_games SET copies_est = ?, copies_src = ? WHERE id = ?');
       const setRevenue = db.prepare('UPDATE steam_games SET revenue_sales_est = ?, revenue_src = ? WHERE id = ?');
@@ -130,7 +132,8 @@ const steam = {
             }
             upd.run(clean(s.title), clean(s.developer), clean(s.publisher), clean(s.genre), clean(s.released), s.price ?? null, s.base_price ?? null, s.discount_pct ?? null,
               clean(s.review_summary), clean(s.review_tone), s.review_count ?? null, s.positive ?? null, s.negative ?? null,
-              s.tags?.length ? JSON.stringify(s.tags) : null, s.owners_est ?? null, s.playtime_avg ?? null, s.details_at ?? null, ranks, now, s.id);
+              s.tags?.length ? JSON.stringify(s.tags) : null, s.owners_est ?? null, s.playtime_avg ?? null, s.details_at ?? null, ranks,
+              s.last_update ?? null, s.last_update_title ?? null, s.last_update_url ?? null, s.news_at ?? null, now, s.id);
             if (s.ccu != null && wins('ccu', src, row.ccu_src)) setCcu.run(s.ccu, src, s.id);
             if (s.copies_est != null && wins('copies', src, row.copies_src)) setCopies.run(s.copies_est, src, s.id);
             if (s.revenue_sales_est != null && wins('revenue', src, row.revenue_src)) setRevenue.run(s.revenue_sales_est, src, s.id);
@@ -189,7 +192,7 @@ const steam = {
     const v = db.prepare('SELECT COUNT(*) AS n, MAX(synced_at) AS t FROM steam_games').get();
     const key = `${v.n}|${v.t}`;
     if (listCache.key === key) return listCache.items;
-    const items = db.prepare('SELECT id, title, developer, capsule, hero, released, price, review_count, owners_est, revenue_est, tags_json, ranks_json FROM steam_games').all().map(r => {
+    const items = db.prepare('SELECT id, title, developer, capsule, hero, released, last_update, price, review_count, owners_est, revenue_est, tags_json, ranks_json FROM steam_games').all().map(r => {
       const tags = parseJson(r.tags_json, []);
       const ranks = parseJson(r.ranks_json, []);
       return listItem({
@@ -203,6 +206,7 @@ const steam = {
         tags,
         countries: [...new Set(ranks.map(rk => (rk.country ?? '').toLowerCase()).filter(Boolean))],
         released: r.released || null,
+        updated: r.last_update || null,
         installs: r.owners_est || null,
         downloads_lifetime: r.owners_est || null,
         revenue_lifetime: r.revenue_est || null,
