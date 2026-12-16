@@ -15,7 +15,7 @@ const shift = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400e3)
 const like = s => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
 export function listSources(platform, perSource = {}) {
-  return platform.sources.filter(s => s.id !== 'youtube').map(s => {
+  return platform.sources.filter(s => s.id !== 'youtube' && s.kind !== 'stream').map(s => {
     const disabled = s.needsKey && !hasEnv(...s.needsKey);
     const count = perSource[s.id] ?? 0;
     return { id: s.id, label: s.label, count, needsKey: s.needsKey ?? null, status: disabled ? 'disabled' : count ? 'ok' : 'empty' };

@@ -1,0 +1,989 @@
+{
+ "note": "Curated YouTube channels. id verified by fetching youtube.com/@handle (canonical channelId) and the RSS feed (200, entries, newest <90 days). Edited via /api/trends/channels or setting trends_channels.",
+ "channels": [
+  {
+   "id": "UCKy1dAqELo0zrOtPkf0eTMw",
+   "name": "IGN",
+   "handle": "IGN",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCgaPRP68bbyHnfkPhWWBrNw",
+   "name": "PC Gamer",
+   "handle": "pcgamer",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCciKycgzURdymx-GRSY2_dA",
+   "name": "Eurogamer",
+   "handle": "Eurogamer",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCbu2SsF-Or3Rsn3NxqODImw",
+   "name": "GameSpot",
+   "handle": "GameSpot",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCuVxaQDraOja6xKidcmoufA",
+   "name": "Polygon",
+   "handle": "Polygon",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCVS9tA3PI8Gard_LrTx0YsQ",
+   "name": "Kotaku",
+   "handle": "Kotaku",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCk2ipH2l8RvLG0dr-rsBiZw",
+   "name": "GamesRadar",
+   "handle": "GamesRadar",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCK-65DO2oOxxMwphl2tYtcw",
+   "name": "Game Informer",
+   "handle": "gameinformer",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC9PBzalIcEQCsiIkq36PyUA",
+   "name": "Digital Foundry",
+   "handle": "DigitalFoundry",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCsgv2QHkT2ljEixyulzOnUQ",
+   "name": "AngryJoeShow",
+   "handle": "AngryJoeShow",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCZ7AeeVbyslLM_8-nVy2B8Q",
+   "name": "Skill Up",
+   "handle": "SkillUp",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCT6iAerLNE-0J1S_E97UAuQ",
+   "name": "YongYea",
+   "handle": "YongYea",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCEQ7KR9enYdQsB6kcMnw0NA",
+   "name": "Mortismal Gaming",
+   "handle": "MortismalGaming",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCWCw2Sd7RlYJ2yuNVHDWNOA",
+   "name": "Stephanie Sterling",
+   "handle": "JimSterling",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCZrxXp1reP8E353rZsB3jaA",
+   "name": "Easy Allies",
+   "handle": "EasyAllies",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCfAPTv1LgeEWevG8X_6PUOQ",
+   "name": "GameXplain",
+   "handle": "GameXplain",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCl7ZXbZUCWI2Hz--OrO4bsA",
+   "name": "Nintendo Life",
+   "handle": "NintendoLife",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCbI-X9F07inmxYvQKDBOU7Q",
+   "name": "Push Square",
+   "handle": "PushSquare",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCkZjsmAQnXfS-_5lwMiXKCQ",
+   "name": "GameRant",
+   "handle": "GameRant",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC0fDG3byEcMtbOqPMymDNbw",
+   "name": "/noclip",
+   "handle": "NoclipDocs",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCsvn_Po0SmunchJYOWpOxMg",
+   "name": "videogamedunkey",
+   "handle": "videogamedunkey",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UClkUHCETNUph8vM-4gQpwUA",
+   "name": "Fextralife",
+   "handle": "Fextralife",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCjf6YzmyaKi8880IXMJ5kGA",
+   "name": "Outside Xtra",
+   "handle": "OutsideXtra",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCmeds0MLhjfkjD_5acPnFlQ",
+   "name": "Giant Bomb",
+   "handle": "giantbomb",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCqJ-Xo29CKyLTjn6z2XwYAw",
+   "name": "Game Maker's Toolkit",
+   "handle": "GMTK",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC3tNpTOHsTnkmbwztCs30sA",
+   "name": "Northernlion",
+   "handle": "Northernlion",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC2wac-sRkNMPSFEnaOHCL3g",
+   "name": "Wanderbots",
+   "handle": "Wanderbots",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCwX8RD5ivBjTm1QHIv7fm_Q",
+   "name": "Nookrium",
+   "handle": "Nookrium",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCbx1TZgxfIauUZyPuBzEwZg",
+   "name": "quill18",
+   "handle": "quill18",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCz8JP_qZ_mXycR8D-ptCDpQ",
+   "name": "IndieGamerChick",
+   "handle": "IndieGamerChick",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC4Xj6emHTXnKHUq8btUuN6A",
+   "name": "Retromation",
+   "handle": "Retromation",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC7_YxT-KID8kRbqZo7MyscQ",
+   "name": "Markiplier",
+   "handle": "markiplier",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCYzPXprvl5Y-Sf0g4vX-m6g",
+   "name": "jacksepticeye",
+   "handle": "jacksepticeye",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCAIyYZ09dt25iT8bxudDTAA",
+   "name": "TimeToGrind",
+   "handle": "TimeToGrind",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCV67z5rPN1O2h49JPGY_FRA",
+   "name": "Larry Puss",
+   "handle": "LarryPuss",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC5uNya42ayhsRnZOR3mO6NA",
+   "name": "Insym",
+   "handle": "Insym",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCp9TXGvv2-7JVVdyKEi0A6A",
+   "name": "CohhCarnage",
+   "handle": "CohhCarnage",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCKv8Rrrdc9oxLJmdHItafLA",
+   "name": "ManlyBadassHero",
+   "handle": "ManlyBadassHero",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCKMkV9T20tUOBqwsi5xh7HA",
+   "name": "Wholesome Games",
+   "handle": "WholesomeGames",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCoFpRCAsKfWAshvLE1bYzdw",
+   "name": "Rerez",
+   "handle": "Rerez",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCto7D1L-MiRoOziCXK9uT5Q",
+   "name": "Let's Game It Out",
+   "handle": "LetsGameItOut",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCyo4ROy9-8ymQTBWcPA5Fjg",
+   "name": "Techzamazing",
+   "handle": "Techzamazing",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCnD3pg34M2pwcCvjAaKNIZg",
+   "name": "lonniedos",
+   "handle": "lonniedos",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC-lHJZR3Gqxm24_Vd_AJ5Yw",
+   "name": "PewDiePie",
+   "handle": "PewDiePie",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCIPPMRA040LQr5QPyJEbmXA",
+   "name": "MrBeast Gaming",
+   "handle": "MrBeastGaming",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCTkXRDQl0luXxVQrRQvWS6w",
+   "name": "Dream",
+   "handle": "dream",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCoz3Kpu5lv-ALhR4h9bDvcw",
+   "name": "shroud",
+   "handle": "shroud",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCmDTrq0LNgPodDOFZiSbsww",
+   "name": "xQc",
+   "handle": "xQcOW",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCAW-NpUFkMyCNrvRSSGIvDQ",
+   "name": "Ninja",
+   "handle": "Ninja",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCQeRaTukNYft1_6AZPACnog",
+   "name": "Asmongold TV",
+   "handle": "AsmonTV",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UChXKjLEzAB1K7EZQey7Fm1Q",
+   "name": "Pokimane",
+   "handle": "pokimane",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCCEmjNPpJYhGDgaEqeeA4HA",
+   "name": "TheGrefg",
+   "handle": "TheGrefg",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCaY_-ksFSQtTGk0y1HA_3YQ",
+   "name": "Ibai",
+   "handle": "IbaiLlanos",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCcJL2ld6kxy_nuV1u7PVQ0g",
+   "name": "DrDisRespect",
+   "handle": "DrDisRespect",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC9XKrQI5N24RDzZA8fheEjg",
+   "name": "summit1g",
+   "handle": "summit1g",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCEmOgh0uJDBoKSHfgzdxRuw",
+   "name": "Lirik",
+   "handle": "LIRIK",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCXBE_QQSZueB8082ml5fslg",
+   "name": "TimTheTatman",
+   "handle": "TimTheTatman",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCtu2BCnJoFGRBOuIh570QWw",
+   "name": "Sodapoppin",
+   "handle": "sodapoppin",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCWsDFcIhY2DBi3GB5uykGXA",
+   "name": "IShowSpeed",
+   "handle": "IShowSpeed",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCX8pnu3DYUnx8qy8V_c6oHg",
+   "name": "Techno Gamerz",
+   "handle": "TechnoGamerzOfficial",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC7aqMoMSMbmIaccx1eXAxvQ",
+   "name": "Wilbur",
+   "handle": "WilburSoot",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC2wKfjlioOCLP4xQMOWNcgg",
+   "name": "Typical Gamer",
+   "handle": "TypicalGamer",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC_q5WZtFp36adwqhKpZzxwQ",
+   "name": "SypherPK",
+   "handle": "SypherPK",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UChl76B7zqfMcNzfMi9vJruw",
+   "name": "Mizkif",
+   "handle": "Mizkif",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCWxlUwW9BgGISaakjGM37aw",
+   "name": "Valkyrae",
+   "handle": "Valkyrae",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCjiXtODGCCulmhwypZAWSag",
+   "name": "Jynxzi",
+   "handle": "Jynxzi",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC5ZTRH1zclthyc6b_D3m2Pw",
+   "name": "Gaules",
+   "handle": "Gaules",
+   "group": "streamer",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCd0neB_LB1xpwIYDetX2qTg",
+   "name": "Cris Devil Gamer",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCtr3boXbtzcDAzY9b6M25NA",
+   "name": "SlenderMan™",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCwHsswGDpVWHPAC-ssScIwQ",
+   "name": "Phong Cận Tv",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCDhxPj5HsdH-jn7rUx6A2yg",
+   "name": "Toga TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCGTSdDZzdG7QtojmzPKQlsw",
+   "name": "JayGrayVN",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCtT5uP2WIGxyP0MYCC_ZHtQ",
+   "name": "Oops Hiha",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UChRepe5ESkF7WtJ5YluB22g",
+   "name": "Bomman",
+   "handle": "Bomman",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC_-mvlzR-E0UNWs6O8TgThQ",
+   "name": "RedhoodVN",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCkR2N2rmk02nPZClBNfkQ2w",
+   "name": "VinhMC TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCFEhTAYTBgTuJ6oTUs451ZA",
+   "name": "Mều Channel",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCh2lo0AEEMkJ3LO4dldfjGA",
+   "name": "Mèo Simmy",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCqJSuIh6Ma-Za_xJgDBXMWw",
+   "name": "AS Mobile",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCj_LC4oQW2nEr9X4XPs2uFw",
+   "name": "Sheep",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCI2MZll3O7ftETynbDt7FsQ",
+   "name": "VinhMC",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCO4YLd17gALapIYxyY-PU2w",
+   "name": "Oops Zeros",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCqNW5fsJjgHvGSyidejM3zg",
+   "name": "Sammy Đào",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC640qVHzw75ST_dtKvsl3Bw",
+   "name": "Nam Lầy",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCjrKzO3AZwhhU3LEyJ1jbNQ",
+   "name": "Hoàng Nhan TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCyBhQGZhXQ9sAxbkxi8DI0g",
+   "name": "YUMMIE TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCEWh4gVnm2QIwUDVPU7gaZQ",
+   "name": "Pirate TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCVpdDD_Oma8d03tdBtk5eDA",
+   "name": "LOF KUN",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCd7DfGf8cpjGerygOTx8Jeg",
+   "name": "RGFF NTN",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCk6zjonUuEBj88vpHaj8HlA",
+   "name": "Dương FG",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCwZCb3I4DyH76IVmMdYVPPw",
+   "name": "MAZ TV",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCwl3RW3np6s4YhU1axFQq5A",
+   "name": "Thắng Tê Tê zz",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCt9lVQl_RR09VGO72CISUaA",
+   "name": "Sơn Đù",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCq-ICTdD_FcX8T5xd8lPlhg",
+   "name": "Vũ Liz",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCNB5BwR7H0zGoQ-5y0iZ5bA",
+   "name": "C4 Gaming",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCkIindYt0we82auD0YL2V7A",
+   "name": "KiA Phạm",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCvLf0xTK2XYjDbF5flXubVQ",
+   "name": "XTV Network",
+   "handle": "",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC6vG2snBRSToaZGC2fcEAXg",
+   "name": "Gaming Instincts",
+   "handle": "GamingInstincts",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCpqXJOEqGS-TCnazcHCo0rA",
+   "name": "theRadBrad",
+   "handle": "TheRadBrad",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC1bwliGvJogr7cWK0nT2Eag",
+   "name": "MKIceAndFire",
+   "handle": "MKIceAndFire",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCXa_bzvv7Oo1glaW9FldDhQ",
+   "name": "GamingBolt",
+   "handle": "GamingBolt",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC1JTQBa5QxZCpXrFSkMxmPw",
+   "name": "Raycevick",
+   "handle": "Raycevick",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCHTnEwQKNwm49CQeCVZogMw",
+   "name": "Boundary Break",
+   "handle": "BoundaryBreak",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC3nPaf5MeeDTHA2JN7clidg",
+   "name": "Bellular News",
+   "handle": "BellularNews",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCcTa20zpKM6CkcvocFXVe6A",
+   "name": "Dan Allen Gaming",
+   "handle": "DanAllenGaming",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCRl31PWkfF0a3j3hiDRaCGA",
+   "name": "Rhykker",
+   "handle": "Rhykker",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC05m1jT_pGm-DJKlpXsBYkA",
+   "name": "3DJuegos",
+   "handle": "3DJuegos",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC6C1dyHHOMVIBAze8dWfqCw",
+   "name": "GameStar",
+   "handle": "GameStar",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCjuPrMBQjWlYwQUSxhuB1eQ",
+   "name": "Gamekult",
+   "handle": "Gamekult",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCfg4PAgKIurlvYJRhhukv_g",
+   "name": "IGN Brasil",
+   "handle": "IGNBrasil",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCUzl0dAdU3IUGrChjqbMuqQ",
+   "name": "IGN Japan",
+   "handle": "IGNJapan",
+   "group": "review",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCD6VugMZKRhSyzWEWA9W2fg",
+   "name": "SsethTzeentach",
+   "handle": "ssethtzeentach",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCoIXnB865l9Ex9zs4OIXTdQ",
+   "name": "Spawn Wave",
+   "handle": "SpawnWave",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCeTfBygNb1TahcNpZyELO8g",
+   "name": "Jacob Geller",
+   "handle": "JacobGeller",
+   "group": "indie",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCIQ3KtupJCawXGMyTqpADXg",
+   "name": "PocketGamerbiz",
+   "handle": "PocketGamerBiz",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCsaMa3VD1I9G952DDlOX7aw",
+   "name": "PEWPEW",
+   "handle": "PewPew",
+   "group": "vn",
+   "region": "vn",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCbrGRGEXEBbQnoIND1AvddQ",
+   "name": "Tekkan",
+   "handle": "tekkanmobile",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCwNHWTEiji1uSQ0kzkhtrBQ",
+   "name": "Down to Top",
+   "handle": "DowntoTop",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCQNTkT9gSloYQPIprqDF_rQ",
+   "name": "GamingAtMax",
+   "handle": "GamingAtMax",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UC2JIdBq8ctbneEZgpckj-AA",
+   "name": "Android Tools",
+   "handle": "ATYT",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCEDBco2H6uOSYSTyl18zgBg",
+   "name": "Mista Genshin",
+   "handle": "mistagenshin",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCpcbD8s9lvdYhOEStQEo6cw",
+   "name": "JeuMobi",
+   "handle": "JeuMobi",
+   "group": "mobile",
+   "region": "global",
+   "verified_at": "2026-12-16"
+  },
+  {
+   "id": "UCPuD5ZRQWa_JCaY5NokNhtg",
+   "name": "게임달고나",
+   "handle": "모바일게임",
+   "group": "mobile",
+   "region": "kr",
+   "verified_at": "2026-12-16"
+  }
+ ]
+}

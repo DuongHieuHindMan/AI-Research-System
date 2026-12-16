@@ -4,6 +4,8 @@ import { db } from '../../db.js';
 import { listTrends } from './repo.js';
 import { clearRadarCache, radar, suggest, termDetail } from './radar.js';
 import { isKnownTitle } from './supply.js';
+import { addChannel, GROUPS, listChannels, removeChannel } from './channels.js';
+import { listStreams, saveStreams, streamDetail } from './streams.js';
 import { GAMING_KEYWORDS_RE, termKey } from './util.js';
 
 const RETENTION_DAYS = 90;
@@ -20,7 +22,7 @@ function saveTerms(results, nowIso) {
   db.exec('BEGIN');
   try {
     for (const r of results) {
-      if (r.error || !r.items.length || r.source.id === 'youtube') continue;
+      if (r.error || !r.items.length || r.source.id === 'youtube' || r.source.kind === 'stream') continue;
       const terms = r.source.id === 'google-trends'
         ? r.items.filter(i => i.source === 'google_trends').map(i => ({
           geo: i.geo, term: i.keyword, rank: i.rank, score: i.traffic_num, score_label: i.traffic,
@@ -107,11 +109,25 @@ export default {
       );
       CREATE INDEX IF NOT EXISTS trend_terms_by_term ON trend_terms (day, term_key);
       CREATE INDEX IF NOT EXISTS trend_terms_by_source ON trend_terms (source, geo, day);
+
+      -- Streamer & Review radar: one row per day x source (twitchtracker | kick | douyu | youtube-reviews) x game (termKey of the name).
+      -- viewers = live viewers (Douyu: heat), hours = hours watched 7d, channels = live channels (review source: distinct channels), mentions/views = review videos 7d.
+      CREATE TABLE IF NOT EXISTS stream_stats (
+        day TEXT NOT NULL, source TEXT NOT NULL, game_key TEXT NOT NULL, game TEXT NOT NULL,
+        viewers REAL, hours REAL, channels INTEGER, mentions INTEGER, views INTEGER,
+        extra TEXT NOT NULL DEFAULT '{}', synced_at TEXT,
+        PRIMARY KEY (day, source, game_key)
+      );
+      CREATE INDEX IF NOT EXISTS stream_stats_by_game ON stream_stats (game_key, day);
+      CREATE TABLE IF NOT EXISTS review_videos (
+        video_id TEXT PRIMARY KEY, game_key TEXT NOT NULL, title TEXT, channel TEXT, channel_id TEXT, url TEXT, published TEXT, views INTEGER, synced_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS review_videos_by_game ON review_videos (game_key);
     `);
   },
 
   sync: {
-    label: 'Đồng bộ Google Trends & YouTube Gaming Video',
+    label: 'Đồng bộ Trend Radar (Google Trends, từ khóa, Streamer & Review)',
     // Each table is wiped only when its own source answered with rows; otherwise yesterday's rows stay.
     save(results) {
       const nowIso = new Date().toISOString();
@@ -138,7 +154,7 @@ export default {
           ins.run(v.id, v.title, v.channel, v.category, v.views_text, v.views_num, v.published_text, v.duration, v.thumbnail, v.url, nowIso);
         }
       }
-      const terms = saveTerms(results, nowIso);
+      const terms = { ...saveTerms(results, nowIso), ...saveStreams(results, today(), nowIso) };
       // Per-geo / per-feed lines as before; a source that threw outright shows as one error line.
       const report = results.flatMap(r => r.error ? [{ source: r.source.label, count: 0, error: r.error }] : r.raw.report);
       return { report, count: results.reduce((n, r) => n + r.items.length, 0), errors: report.filter(x => x.error).length, terms };
@@ -160,6 +176,18 @@ export default {
     { method: 'GET', path: /^\/api\/trends\/radar$/, handler: ctx => ctx.json(radar(ctx.searchParams, ctx.platform)) },
     { method: 'GET', path: /^\/api\/trends\/term$/, handler: ctx => ctx.json(termDetail(ctx.searchParams)) },
     { method: 'GET', path: /^\/api\/trends\/suggest$/, handler: async ctx => ctx.json(await suggest(ctx.searchParams)) },
+    { method: 'GET', path: /^\/api\/trends\/streams$/, handler: ctx => ctx.json(listStreams(ctx.searchParams)) },
+    { method: 'GET', path: /^\/api\/trends\/stream$/, handler: ctx => ctx.json(streamDetail(ctx.searchParams)) },
+    { method: 'GET', path: /^\/api\/trends\/channels$/, handler: ctx => ctx.json({ groups: GROUPS, channels: listChannels() }) },
+    {
+      method: 'POST', path: /^\/api\/trends\/channels$/, role: 'admin', handler: async ctx => {
+        const b = await ctx.readBody().catch(() => ({}));
+        try {
+          if (b.remove) removeChannel(String(b.remove)); else await addChannel(b.input, b.group);
+        } catch (err) { return ctx.json({ error: err.message }, 400); }
+        ctx.json({ groups: GROUPS, channels: listChannels() });
+      },
+    },
   ],
 
   counts: () => ({
