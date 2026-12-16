@@ -4,22 +4,25 @@ import { db } from '../../db.js';
 import { termKey } from './util.js';
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
-let idx = { sig: '', big: '', keys: new Set() };
+let idx = { sig: '', big: '', keys: new Set(), checked: 0 };
 const memo = new Map(); // `${sig}|${termKey}` -> count (cleared when the index is rebuilt)
 
 const one = sql => { try { return db.prepare(sql).get(); } catch { return null; } }; // table may not exist yet
 
 function index() {
+  // the signature query full-scans `games` (100k+ rows): check it at most once a minute, not once per term
+  if (Date.now() - idx.checked < 60000) return idx;
   const g = one('SELECT COUNT(*) AS n, MAX(updated_at) AS m FROM games');
   const a = one("SELECT COUNT(*) AS n FROM apps WHERE kind = 'game'");
   const sig = `${g?.n ?? 0}|${g?.m ?? ''}|${a?.n ?? 0}`;
+  idx.checked = Date.now();
   if (sig === idx.sig) return idx;
   const keys = new Set();
   for (const sql of ['SELECT title FROM games', "SELECT title FROM apps WHERE kind = 'game'"]) {
     try { for (const r of db.prepare(sql).iterate()) { const k = termKey(r.title); if (k) keys.add(k); } } catch { /* table missing */ }
   }
   // a title that only differs by store/platform counts once
-  idx = { sig, keys, big: `\n${[...keys].map(k => ` ${k} `).join('\n')}\n` };
+  idx = { sig, keys, big: `\n${[...keys].map(k => ` ${k} `).join('\n')}\n`, checked: Date.now() };
   memo.clear();
   return idx;
 }
@@ -39,3 +42,6 @@ export function supplyOf(key) {
   memo.set(key, n);
   return n;
 }
+
+/** Force the next lookup to re-check the title index (called after each trends save). */
+export const resetSupply = () => { idx.checked = 0; };

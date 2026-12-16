@@ -1,6 +1,6 @@
 // Trend Radar queries over trend_terms: cross-platform coverage, momentum vs the previous days, supply vs the game catalogs.
 import { db } from '../../db.js';
-import { supplyOf } from './supply.js';
+import { resetSupply, supplyOf } from './supply.js';
 import { hasEnv, termKey } from './util.js';
 
 const PAGE = 50;
@@ -10,7 +10,7 @@ export const FORMULA = 'Điểm cơ hội = độ phủ × đà tăng ÷ (1 + ng
 // Row-array results: ~3x cheaper than objects for the thousands of rows a window holds.
 const rowsOf = (sql, args) => { const st = db.prepare(sql); st.setReturnArrays(true); return st.all(...args); };
 const cache = new Map(); // full query string -> { at, value }; cleared after each sync, 30 s TTL for syncs run by another process
-export const clearRadarCache = () => cache.clear();
+export const clearRadarCache = () => { cache.clear(); resetSupply(); };
 const shift = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 const like = s => `%${s.replace(/[\\%_]/g, '\\$&')}%`;
 
