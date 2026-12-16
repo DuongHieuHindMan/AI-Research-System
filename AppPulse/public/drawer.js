@@ -90,8 +90,10 @@ async function runAction(entry, action, btn) {
   const key = current;
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
+  // A visitor's "Xem biểu đồ" only reads the saved chart back: buying one is the admins'.
+  const readOnly = action === 'spy-chart' && !isAdmin;
   try {
-    const data = await api(`${appBase(entry.app.store, entry.app.id)}/${action}`, {
+    const data = await api(`${appBase(entry.app.store, entry.app.id)}/${readOnly ? 'spy-monthly' : action}`, readOnly ? undefined : {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
     });
     if (current !== key) return;
@@ -106,7 +108,7 @@ async function runAction(entry, action, btn) {
     btn.removeAttribute('aria-busy');
   } finally {
     // The call spent credits, or found the plan gone; either way the header balance is out of date.
-    if (action.startsWith('spy-')) refreshCredits();
+    if (action.startsWith('spy-') && !readOnly) refreshCredits();
   }
 }
 
@@ -466,46 +468,40 @@ function loadPanelExtras(entry, key) {
       if (current === key && !cached) draw(entry, data);
     });
   }
-  // Reads cached 12-month history; if missing and admin has an API key, automatically fetches and caches it.
-  if (panelEl(appKey(entry.app))?.querySelector('.spy-monthly')) {
-    loadSpyChart(entry, key, base);
-  }
+  // Opening a panel never fetches the 12-month chart: it shows a "Xem biểu đồ" button, and only the click asks for it
+  // (user, 16/12/2026).
+  renderSpyOpenButton(entry);
 }
 
-async function loadSpyChart(entry, key, base) {
-  const data = await api(`${base}/spy-monthly`).catch(() => null);
-  if (current !== key) return;
-  const hasMonths = Array.isArray(data?.months) && data.months.length > 0;
-  const hasDaily = Array.isArray(data?.daily) && data.daily.length > 0;
+const CHART_MAX_AGE_DAYS = 7; // the server's CHART_MAX_AGE_MS: older than this, a click buys the chart again
 
-  // The server decides whether anything is bought: a chart missing, or last fetched over a week ago, is fetched again
-  // (credits); a fresh one is simply read back from the database and costs nothing.
-  if (data && data.available !== false && isAdmin) {
-    if (hasMonths || hasDaily) {
-      renderSpyMonthly(entry, data);
-    } else {
-      const slot = panelEl(appKey(entry.app))?.querySelector('.spy-monthly');
-      if (slot) {
-        slot.innerHTML = '<h3>Doanh thu và lượt tải 12 tháng</h3><div class="panel"><span class="skeleton" style="width:100%;height:180px"></span></div>';
-      }
-    }
-    try {
-      const fresh = await api(`${base}/spy-chart`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
-      });
-      if (current === key) {
-        renderSpyMonthly(entry, fresh);
-        onMonthly(entry.app, fresh);
-      }
-      return;
-    } catch {
-      if (current === key) renderSpyMonthly(entry, data);
-      return;
-    } finally {
-      refreshCredits();
-    }
+// The 12-month chart's button, before it is asked for. A click on it (spy-chart) leaves the choice to the server: a
+// chart fetched within the week is read back from the database at no cost, a missing or older one is fetched anew.
+// A visitor cannot buy one, so only a game with a chart already saved gets the button, which then reads it back.
+function renderSpyOpenButton(entry) {
+  const slot = panelEl(appKey(entry.app))?.querySelector('.spy-monthly');
+  if (!slot) return;
+  const m = entry.app.monthly;
+  const saved = Boolean(m && (Array.isArray(m.months) || (Array.isArray(m.daily) ? m.daily.length : m.daily?.ipd?.length)));
+  if (!isAdmin && !saved) {
+    slot.innerHTML = '';
+    return;
   }
-  renderSpyMonthly(entry, data);
+  let note = 'Chưa có biểu đồ. Mở lần đầu sẽ lấy mới từ AppstoreSpy (tốn credit).';
+  if (saved) {
+    // The oldest part decides, as each part is fetched again once it is over a week old.
+    const times = [m.fetchedAt, m.daily ? (m.dailyFetchedAt ?? m.fetchedAt) : null].map(at => Date.parse(at ?? '')).filter(Number.isFinite);
+    const oldest = times.length ? Math.min(...times) : NaN;
+    const ageDays = Number.isFinite(oldest) ? (Date.now() - oldest) / 86_400_000 : Infinity;
+    const when = Number.isFinite(oldest) ? new Date(oldest).toLocaleDateString('vi-VN') : '';
+    note = !isAdmin ? `Lấy lần cuối ${when}.`
+      : ageDays < CHART_MAX_AGE_DAYS ? `Lấy lần cuối ${when}, còn mới: mở không tốn credit.`
+        : `Lấy lần cuối ${when}, đã quá ${CHART_MAX_AGE_DAYS} ngày: mở sẽ lấy mới (tốn credit).`;
+  }
+  slot.innerHTML = `<h3>Doanh thu và lượt tải 12 tháng</h3>
+    <div class="section-actions">
+      <p class="hint">${esc(note)}</p>
+      <button type="button" class="btn btn-secondary" data-action="spy-chart">Xem biểu đồ</button></div>`;
 }
 
 function skeleton() {

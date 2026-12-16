@@ -1317,7 +1317,7 @@ const SCHEDULE_DEFAULTS = {
   hour: 6,
   spyEveryDays: 3,
   monthlyEveryDays: 30,
-  monthlyLimit: 100,
+  monthlyLimit: 0, // charts are fetched only from their "Xem biểu đồ" button (user, 16/12/2026); above 0 the schedule refreshes that many old ones
   minReserve: 1000,
   countries: ['us'],
   lastFree: null,
@@ -1353,7 +1353,7 @@ export async function runScheduledSyncsIfDue() {
 
   const daysAgo = day => (day ? Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000) : Infinity);
   const spyDue = hasSpyApiKey() && daysAgo(cfg.lastSpy) >= cfg.spyEveryDays;
-  const monthlyDue = hasSpyApiKey() && daysAgo(cfg.lastMonthly) >= cfg.monthlyEveryDays;
+  const monthlyDue = hasSpyApiKey() && cfg.monthlyLimit > 0 && daysAgo(cfg.lastMonthly) >= cfg.monthlyEveryDays;
   const freeDue = cfg.lastFree !== today;
   if (!spyDue && !monthlyDue && !freeDue) return null;
 
