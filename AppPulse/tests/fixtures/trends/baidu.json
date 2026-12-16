@@ -1,0 +1,364 @@
+{
+ "success": true,
+ "data": {
+  "cards": [
+   {
+    "component": "rankList",
+    "content": [
+     {
+      "word": "习近平出席特朗普举行的晚宴",
+      "hotScore": "7809009",
+      "index": 0,
+      "url": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E5%87%BA%E5%B8%AD%E7%89%B9%E6%9C%97%E6%99%AE%E4%B8%BE%E8%A1%8C%E7%9A%84%E6%99%9A%E5%AE%B4&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E5%87%BA%E5%B8%AD%E7%89%B9%E6%9C%97%E6%99%AE%E4%B8%BE%E8%A1%8C%E7%9A%84%E6%99%9A%E5%AE%B4",
+      "desc": ""
+     },
+     {
+      "word": "中美元首达成重要共识",
+      "hotScore": "7712542",
+      "index": 1,
+      "url": "https://www.baidu.com/s?wd=%E4%B8%AD%E7%BE%8E%E5%85%83%E9%A6%96%E8%BE%BE%E6%88%90%E9%87%8D%E8%A6%81%E5%85%B1%E8%AF%86&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=%E4%B8%AD%E7%BE%8E%E5%85%83%E9%A6%96%E8%BE%BE%E6%88%90%E9%87%8D%E8%A6%81%E5%85%B1%E8%AF%86",
+      "desc": "当地时间12月15日晚，习近平同特朗普在迈阿密会晤。两国元首就中美关系及共同关心"
+     },
+     {
+      "word": "11月国民经济成绩单公布",
+      "hotScore": "7616156",
+      "index": 2,
+      "url": "https://www.baidu.com/s?wd=11%E6%9C%88%E5%9B%BD%E6%B0%91%E7%BB%8F%E6%B5%8E%E6%88%90%E7%BB%A9%E5%8D%95%E5%85%AC%E5%B8%83&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=11%E6%9C%88%E5%9B%BD%E6%B0%91%E7%BB%8F%E6%B5%8E%E6%88%90%E7%BB%A9%E5%8D%95%E5%85%AC%E5%B8%83",
+      "desc": "国家统计局15日公布消息，11月份，我国经济运行总体平稳，动能向新、结构向优态势"
+     },
+     {
+      "word": "电脑价格创纪录上涨",
+      "hotScore": "7519834",
+      "index": 3,
+      "url": "https://www.baidu.com/s?wd=%E7%94%B5%E8%84%91%E4%BB%B7%E6%A0%BC%E5%88%9B%E7%BA%AA%E5%BD%95%E4%B8%8A%E6%B6%A8&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=%E7%94%B5%E8%84%91%E4%BB%B7%E6%A0%BC%E5%88%9B%E7%BA%AA%E5%BD%95%E4%B8%8A%E6%B6%A8",
+      "desc": "AI数据中心激增的存储需求，正推动多个市场的电脑价格创纪录上涨。截至11月，美国"
+     },
+     {
+      "word": "《复联5》口碑崩了",
+      "hotScore": "7428268",
+      "index": 4,
+      "url": "https://www.baidu.com/s?wd=%E3%80%8A%E5%A4%8D%E8%81%945%E3%80%8B%E5%8F%A3%E7%A2%91%E5%B4%A9%E4%BA%86&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=%E3%80%8A%E5%A4%8D%E8%81%945%E3%80%8B%E5%8F%A3%E7%A2%91%E5%B4%A9%E4%BA%86",
+      "desc": "《复联5》媒体口碑解禁：烂番茄新鲜度48%，MTC仅41分，较系列前作断崖式下跌"
+     },
+     {
+      "word": "第四套人民币贰角纸币上的姑娘是谁",
+      "hotScore": "7332142",
+      "index": 5,
+      "url": "https://www.baidu.com/s?wd=%E7%AC%AC%E5%9B%9B%E5%A5%97%E4%BA%BA%E6%B0%91%E5%B8%81%E8%B4%B0%E8%A7%92%E7%BA%B8%E5%B8%81%E4%B8%8A%E7%9A%84%E5%A7%91%E5%A8%98%E6%98%AF%E8%B0%81&sa=fyb_news&rsv_dl=fyb_news",
+      "rawUrl": "https://www.baidu.com/s?wd=%E7%AC%AC%E5%9B%9B%E5%A5%97%E4%BA%BA%E6%B0%91%E5%B8%81%E8%B4%B0%E8%A7%92%E7%BA%B8%E5%B8%81%E4%B8%8A%E7%9A%84%E5%A7%91%E5%A8%98%E6%98%AF%E8%B0%81",
+      "desc": "第四套人民币贰角纸币上的两位姑娘是谁？她们一个是湖南土家族姑娘黄其萍，一个是吉林"
+     }
+    ],
+    "more": 0,
+    "moreAppUrl": "https://top.baidu.com/board?tab=realtime&sa=fyb_realtime",
+    "moreUrl": "https://top.baidu.com/board?tab=realtime&sa=fyb_realtime",
+    "news": {
+     "text": "今日要闻",
+     "list": [
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E8%BF%99%E5%87%A0%E4%B8%AA%E5%A4%A7%E5%9B%BD%EF%BC%8C%E5%90%B5%E5%BE%97%E5%BE%88%E9%9A%BE%E7%9C%8B&sa=fyb_top_news&rsv_dl=fyb_top_news",
+       "author": "牛弹琴",
+       "category": "国际",
+       "desc": "G20是大国的聚会，但不得不说，因为根深蒂固的矛盾，这几个大国，吵得比哪一次都难看。特朗普发了邀请函，普京婉拒没来，但通过视频连了线。按说视频参会，隔着屏幕，火气应该小一点。事实证明，屏幕只过滤信号，不过滤脾气。从这个角度看，普京没有来现场开会，显然是有道理的。因为一些西方国家，早就虎视眈眈，既对特朗普发邀请非常不满，更憋着一肚子火要集体对俄罗斯发难。于是，我看到西方媒体的调侃：欧洲领导人终于在G20与普京对上话了，但普京根本没在听……峰会上，普京为俄罗斯立场辩护，并表态愿与乌克兰、欧洲和美国对话，“因为除对话外，根本没有其他选择。或者说，其他选择极其可怕”，他并感谢特朗普的积极参与。这场快5年的战争，真应该结束了。",
+       "hotChange": "",
+       "hotScore": "28902",
+       "img": "http://t12.baidu.com/it/u=3846875070,314830844&fm=30&app=106&f=JPEG?w=312&h=208&s=E3AAB1455E337B846209D0C303007092",
+       "index": 0,
+       "mediaType": "image",
+       "nid": "news_9794628839255571687",
+       "publishTime": 1797378781,
+       "query": "这几个大国，吵得很难看",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884688252911224259",
+       "show": [],
+       "title": "这几个大国，吵得很难看",
+       "url": "http://baijiahao.baidu.com/s?id=1884688252911224259",
+       "viewCount": "28902",
+       "word": "这几个大国，吵得很难看"
+      },
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E7%89%B9%E6%9C%97%E6%99%AE%E5%86%8D%E4%B8%BA%E9%BB%84%E4%BB%81%E5%8B%8B%E8%BE%A9%E6%8A%A4%EF%BC%9A%E4%BB%96%E6%98%AF%E8%8A%AF%E7%89%87%E5%A4%A9%E6%89%8D%EF%BC%8C%E4%BD%86%E5%85%B6%E4%BB%96%E6%96%B9%E9%9D%A2%E6%88%96%E8%AE%B8%E6%B2%A1%E9%82%A3%E4%B9%88%E5%87%BA%E8%89%B2&sa=fyb_top_news&rsv_dl=fyb_top_news",
+       "author": "凤凰网科技",
+       "category": "国际",
+       "desc": "凤凰网科技讯 北京时间12月16日，据彭博社报道，美国总统特朗普周二再次为英伟达CEO黄仁勋 辩护，称他是芯片领域的天才，但在其他方面或许没那么出色。在周二举行的G20新闻发布会上，特朗普对记者表示，英伟达董事会恢复黄仁勋的CEO职务是个正确的决定。特朗普解释称，他对黄仁勋的支持，部分源于担心英伟达股价下跌会拖累整个市场。“我亲眼目睹雷曼兄弟拖垮了股市，让整个市场一蹶不振。我可不想成为赫伯特·胡佛。明白吗？”胡佛常被视为美国大萧条时期的代表性总统，上任后不久就遭遇了股市崩盘。特朗普表示，尽管黄仁勋“有些事情处理得不太好”，但他应该“回去继续做他的芯片，再创造5万亿美元的价值”。特朗普称：“他就是一个非常独特的人，就这么简单，而且是个芯片天才。”",
+       "hotChange": "",
+       "hotScore": "2501",
+       "img": "http://t12.baidu.com/it/u=2392319752,314830736&fm=30&app=106&f=JPEG?w=312&h=208&s=88F04184462AB35D5279ED900300408F",
+       "index": 1,
+       "mediaType": "image",
+       "nid": "news_9658935334620547845",
+       "publishTime": 1797378532,
+       "query": "特朗普再为黄仁勋辩护：他是芯片天才，但其他方面或许没那么出色",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884688132501761215",
+       "show": [],
+       "title": "特朗普再为黄仁勋辩护：他是芯片天才，但其他方面或许没那么出色",
+       "url": "http://baijiahao.baidu.com/s?id=1884688132501761215",
+       "viewCount": "2501",
+       "word": "特朗普再为黄仁勋辩护：他是芯片天才，但其他方面或许没那么出色"
+      },
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E6%BF%92%E6%AD%BB%E7%97%85%E7%8C%AA%E4%BA%8B%E4%BB%B6%E5%86%B2%E5%87%BB%E5%93%88%E5%B0%94%E6%BB%A8%E7%BA%A2%E8%82%A0%E4%BA%A7%E4%B8%9A%EF%BC%8C%E8%80%81%E5%AD%97%E5%8F%B7%E7%9B%B4%E6%92%AD%E9%97%B4%E6%80%A5%E6%99%92%E8%82%89%E6%BA%90%E4%BE%9B%E5%BA%94%E5%95%86%EF%BC%8C%E6%9C%89%E6%B6%88%E8%B4%B9%E8%80%85%E5%8D%8A%E8%B7%AF%E6%8B%A6%E6%88%AA%E5%BF%AB%E9%80%92%E9%80%80%E8%B4%A7&sa=fyb_top_news&rsv_dl=fyb_top_news",
+       "author": "时代财经",
+       "category": "社会",
+       "desc": "濒死病猪事件冲击哈尔滨肉食业，哈尔滨地标特产红肠也被卷入信任危机。“我网购了两根红肠想尝尝，结果看到曝出的新闻，去取快递的时候直接扔掉了。”南方消费者李明对时代财经说。近日，哈尔滨屠宰企业福润食品被曝出宰销濒死病猪，相关肉品流向多个地区的市场和食品加工企业，也让下游食品产业受到波及。根据澎湃新闻，福润食品生产的肉类产品除流入哈尔滨当地农贸市场、食品加工厂外，还有部分销往吉林、山东等地的食品企业。目前没有确切信息显示有红肠企业直接牵涉其中，但此事仍让消费者对红肠的食品安全问题心生担忧。就在9个月前，2026年3月，福润食品刚被列入哈尔滨市农业农村局公布的新认定15家农业产业化重点龙头企业名单。作为当地龙头企业，福润食品濒死病猪事件的影响早已超出企业自身，一家企业在食品安全管理上的失守，却可能让整个产业链承担信任受损的代价。",
+       "hotChange": "",
+       "hotScore": "43456",
+       "img": "",
+       "index": 2,
+       "mediaType": "text",
+       "nid": "news_10184923809005476654",
+       "publishTime": 1797348946,
+       "query": "濒死病猪事件冲击哈尔滨红肠产业，老字号直播间急晒肉源供应商，有消费者半路拦截快递退货",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884657005655746766",
+       "show": [],
+       "title": "濒死病猪事件冲击哈尔滨红肠产业，老字号直播间急晒肉源供应商，有消费者半路拦截快递退货",
+       "url": "http://baijiahao.baidu.com/s?id=1884657005655746766",
+       "viewCount": "43456",
+       "word": "濒死病猪事件冲击哈尔滨红肠产业，老字号直播间急晒肉源供应商，有消费者半路拦截快递退货"
+      },
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E9%A9%AC%E6%96%AF%E5%85%8B%E4%B8%8D%E5%88%B024%E5%B0%8F%E6%97%B6%E4%B8%A4%E6%AC%A1%E4%B8%BA%E4%B8%AD%E5%9B%BD%E5%8F%91%E5%A3%B0%EF%BC%9B%E5%A4%96%E5%AA%92%EF%BC%9A%E5%9C%A8%E6%8B%AF%E6%95%91%E5%9C%B0%E7%90%83%E6%9C%AA%E6%9D%A5%E8%BF%99%E4%BB%B6%E4%BA%8B%E4%B8%8A%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%93%AA%E4%B8%AA%E5%9B%BD%E5%AE%B6%E6%AF%94%E4%B8%AD%E5%9B%BD%E5%81%9A%E5%BE%97%E6%9B%B4%E5%A4%9A&sa=fyb_top_news&rsv_dl=fyb_top_news",
+       "author": "红星新闻",
+       "category": "国际",
+       "desc": "美国企业家马斯克12月16日在社交平台转发转发能源领域创业者杰西·佩尔坦的一则帖文表示：“中国太阳能发电的增长速度意味着它将在3到4年内超过煤炭发电。”这是马斯克24小时内，第二次为中国发声。此前马斯克同样转发杰西·佩尔坦的帖文，纠正外界对中国的错误认知：“许多人仍然误以为中国增加的电力主要来自煤炭，而实际上太阳能发电占据了绝对主导地位。”中国大力发展清洁能源，帮助减少二氧化碳排放，在全球备受赞誉。今年以来，马斯克已多次点赞中国清洁能源。12月8日，马斯克转发“2026年前九个月，中国新增太阳能发电装机容量几乎是美国的5倍”贴文，直言“中国真了不起”，并称美国需要“在很多领域迎头赶上”，而太阳能“尤其关键”。斯德哥尔摩环境研究所高级研究员韩国义则表示，中国在培育新兴产业、降低新技术成本方面展现出了非凡的能力。他指出，当今世界的清洁能源转型需要中国的绿色技术。",
+       "hotChange": "",
+       "hotScore": "36552",
+       "img": "",
+       "index": 3,
+       "mediaType": "text",
+       "nid": "news_10136399551998198861",
+       "publishTime": 1797376962,
+       "query": "马斯克不到24小时两次为中国发声；外媒：在拯救地球未来这件事上，没有哪个国家比中国做得更多",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884686345858548285",
+       "show": [],
+       "title": "马斯克不到24小时两次为中国发声；外媒：在拯救地球未来这件事上，没有哪个国家比中国做得更多",
+       "url": "http://baijiahao.baidu.com/s?id=1884686345858548285",
+       "viewCount": "36552",
+       "word": "马斯克不到24小时两次为中国发声；外媒：在拯救地球未来这件事上，没有哪个国家比中国做得更多"
+      }
+     ],
+     "id": ""
+    },
+    "text": "热搜榜",
+    "topContent": [
+     {
+      "appUrl": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E7%BB%A7%E7%BB%AD%E5%87%BA%E5%B8%ADG20%E5%B3%B0%E4%BC%9A&sa=fyb_news&rsv_dl=fyb_news",
+      "desc": "当地时间12月15日，国家主席习近平在迈阿密继续出席二十国集团领导人第二十一次峰会，围绕“能源富足”和“创新”议题发表重要讲话。",
+      "hotChange": "same",
+      "hotScore": "7904223",
+      "hotTag": "0",
+      "img": "https://fyb-2.cdn.bcebos.com/hotboard_image/7529a65f58040fc60d29de45b14cdd94",
+      "index": 0,
+      "query": "习近平继续出席G20峰会",
+      "rawUrl": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E7%BB%A7%E7%BB%AD%E5%87%BA%E5%B8%ADG20%E5%B3%B0%E4%BC%9A",
+      "show": [],
+      "url": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E7%BB%A7%E7%BB%AD%E5%87%BA%E5%B8%ADG20%E5%B3%B0%E4%BC%9A&sa=fyb_news&rsv_dl=fyb_news",
+      "word": "习近平继续出席G20峰会"
+     }
+    ],
+    "topic": {
+     "text": "G20峰会",
+     "list": [
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E4%B9%A0%E8%BF%91%E5%B9%B3%E5%87%BA%E5%B8%AD%E7%BE%8E%E5%9B%BD%E6%80%BB%E7%BB%9F%E7%89%B9%E6%9C%97%E6%99%AE%E4%B8%BE%E8%A1%8C%E7%9A%84%E6%99%9A%E5%AE%B4&sa=fyb_topic&rsv_dl=fyb_topic",
+       "author": "人民日报",
+       "category": "国际",
+       "desc": "当地时间12月15日晚，国家主席习近平在迈阿密多拉尔庄园应邀出席美国总统特朗普举行的晚宴，两国元首就中美关系及共同关心的问题深入交换意见，达成重要共识。习近平感谢特朗普总统热情友好接待，祝贺二十国集团峰会取得成功。习近平指出，今年是中美关系历史性、标志性的一年。我同特朗普总统4次会晤，共同引领双方积极探索中美两个大国正确相处之道，确立了基于尊重、公平、对等的建设性战略稳定关系新定位，造福两国、惠及世界。双方要坚持建设性战略稳定关系定位不动摇，尊重彼此核心利益和重大关切，继续把稳中美关系这艘大船的航向。特朗普感谢习近平主席对此次二十国集团峰会成功举行作出的重大贡献，表示习近平主席是伟大的领导人，我很尊重习近平主席，我们相互理解、相互尊重。我愿同习近平主席保持密切交往，就美中关系重大问题坦诚深入沟通，促进两国战略稳定关系不断发展。",
+       "hotChange": "",
+       "hotScore": "83784",
+       "img": "https://contentcms-bj.cdn.bcebos.com/cmspic/92eca84ffe4b32e71513c615c01bb92c.jpeg?x-bce-process=image/crop,x_0,y_110,w_1007,h_567",
+       "index": 0,
+       "mediaType": "image",
+       "nid": "news_9114411486562853535",
+       "publishTime": 1797394030,
+       "query": "习近平出席美国总统特朗普举行的晚宴",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884704276010203017",
+       "show": [],
+       "title": "习近平出席美国总统特朗普举行的晚宴",
+       "url": "http://baijiahao.baidu.com/s?id=1884704276010203017",
+       "viewCount": "83784",
+       "word": "习近平出席美国总统特朗普举行的晚宴"
+      },
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E5%9C%A8%E4%BD%9B%E7%BD%97%E9%87%8C%E8%BE%BE%EF%BC%8C%E4%B8%AD%E7%BE%8E%E5%85%83%E9%A6%96%E5%B9%B4%E5%86%85%E7%AC%AC%E5%9B%9B%E4%BC%9A%EF%BC%81&sa=fyb_topic&rsv_dl=fyb_topic",
+       "author": "新民晚报",
+       "category": "国际",
+       "desc": "11月19日下午，国家主席习近平在深圳会见来华出席亚太经合组织领导人非正式会议的美国总统特朗普  图：新华社 1. 算下来，即将在美国佛罗里达州迈阿密举行的二十国集团领导人第二十一次峰会，将是中美元首在2026年的第四次会面。今年5月13日至15日，特朗普对中国进行国事访问，这是其第二次入主白宫后的首次访华。同2017年11月那次对华国事访问相似，虽然在华时间不长，但访问级别很高，是国事访问。 2. 此番在迈阿密举行的G20领导人峰会，与在深圳举行的APEC领导人非正式会议，确实还挺有区别。尽管都是国际会议，且两场会议的成员中有不少是重合的，但要看到，实际上并不是所有重合的会议成员都会派出最高领导人连续参加这两场会议。中美最高领导人连续参加这两场会议，但在深圳参加中俄美三国领导人首次聚首的俄罗斯总统普京已经确定不参加本次G20会议。 3",
+       "hotChange": "",
+       "hotScore": "31042",
+       "img": "http://t11.baidu.com/it/u=3501372279,314504333&fm=30&app=106&f=JPEG?w=312&h=208&s=EF320DC70C9221F95F854CBA03009000",
+       "index": 1,
+       "mediaType": "image",
+       "nid": "news_9729403842324928783",
+       "publishTime": 1797044432,
+       "query": "在佛罗里达，中美元首年内第四会！",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884337663016488604",
+       "show": [],
+       "title": "在佛罗里达，中美元首年内第四会！",
+       "url": "http://baijiahao.baidu.com/s?id=1884337663016488604",
+       "viewCount": "31042",
+       "word": "在佛罗里达，中美元首年内第四会！"
+      },
+      {
+       "appUrl": "https://www.baidu.com/s?wd=%E6%8B%BE%E5%85%89%E7%BA%AA%C2%B7G20%E5%B3%B0%E4%BC%9A%E7%8E%B0%E5%9C%BA%EF%BC%8C%E4%B8%A4%E5%8F%AA%E6%9D%A5%E8%87%AA%E4%B8%AD%E5%9B%BD%E7%9A%84%E5%AA%92%E4%BD%93%E5%8C%85%E5%90%8C%E6%A1%86%E4%BA%86&sa=fyb_topic&rsv_dl=fyb_topic",
+       "author": "人民日报",
+       "category": "国际",
+       "desc": "当地时间12月14日凌晨，在美国迈阿密的G20峰会现场，来自数十个国家的记者一起接受安检。在外国记者的背上，来自2022年北京冬奥会和2026年深圳APEC的两只媒体包同框了。",
+       "hotChange": "",
+       "hotScore": "6475",
+       "img": "http://t10.baidu.com/it/u=1906722315,314705933&fm=30&app=106&f=JPEG?w=312&h=208&s=9EB26D8554238F511C6285150300F0CB",
+       "index": 2,
+       "mediaType": "image",
+       "nid": "news_9015987912950645934",
+       "publishTime": 1797250767,
+       "query": "拾光纪·G20峰会现场，两只来自中国的媒体包同框了",
+       "rawUrl": "http://baijiahao.baidu.com/s?id=1884554105523127106",
+       "show": [],
+       "title": "拾光纪·G20峰会现场，两只来自中国的媒体包同框了",
+       "url": "http://baijiahao.baidu.com/s?id=1884554105523127106",
+       "viewCount": "6475",
+       "word": "拾光纪·G20峰会现场，两只来自中国的媒体包同框了"
+      }
+     ],
+     "id": "25704"
+    },
+    "typeName": "realtime",
+    "updateTime": "1797397119"
+   }
+  ],
+  "curBoardName": "热搜榜",
+  "logid": "3345204468",
+  "platform": "pc",
+  "rule": {
+   "bgImg": "https://gips0.baidu.com/it/u=2248281710,2169737799&fm=3028&app=3028&f=PNG&fmt=auto&q=100&size=f1242_240",
+   "content": [
+    {
+     "type": "title",
+     "text": "一、榜单介绍"
+    },
+    {
+     "type": "text",
+     "text": "百度热搜热点榜以数亿用户海量的真实数据为基础，通过专业的数据挖掘方法，计算各热点事件的热搜指数，综合反映热点事件在百度平台的热度。"
+    },
+    {
+     "type": "title",
+     "text": "二、上榜规则"
+    },
+    {
+     "type": "text",
+     "text": "上榜热点事件基于各事件在百度平台上的热度排序得出。"
+    },
+    {
+     "type": "title",
+     "text": "三、更新规则"
+    },
+    {
+     "type": "text",
+     "text": "百度热搜热点榜每5分钟更新一次。"
+    },
+    {
+     "type": "title",
+     "text": "四、计分规则"
+    },
+    {
+     "type": "text",
+     "text": "热搜指数主要考量的因素为搜索指数、资讯指数、互动指数。"
+    },
+    {
+     "type": "text",
+     "text": "• 搜索指数：搜索指数是以用户在百度的搜索量为数据基础，以关键词为统计对象，将各个关键词在百度搜索中的搜索频次加权求和、指数化处理后得出。"
+    },
+    {
+     "type": "text",
+     "text": "• 资讯指数：资讯指数以百度智能分发和推荐内容数据为基础，将用户的阅读、播放、不喜欢等行为的数量加权求和、指数化处理后得出"
+    },
+    {
+     "type": "text",
+     "text": "• 互动指数：互动指数以用户对某具体事件的评论、转发、点赞量为基础，对互动行为数量加权求和、指数化处理后得出。"
+    },
+    {
+     "type": "title",
+     "text": "五、反馈入口"
+    },
+    {
+     "type": "text",
+     "text": "百度热搜旨在建立权威、全面、热门、时效的各类关键词排行榜，欢迎广大用户积极反馈，您的建议是我们改进产品的不竭动力。"
+    },
+    {
+     "type": "text",
+     "text": "反馈邮箱 ext_baidu-top@baidu.com"
+    }
+   ]
+  },
+  "tabBoard": [
+   {
+    "index": 0,
+    "text": "首页",
+    "typeName": "homepage"
+   },
+   {
+    "index": 1,
+    "text": "热搜",
+    "typeName": "realtime"
+   },
+   {
+    "index": 2,
+    "text": "文娱",
+    "typeName": "new_entertainment"
+   },
+   {
+    "index": 3,
+    "text": "民生",
+    "typeName": "livelihood"
+   },
+   {
+    "index": 4,
+    "text": "财经",
+    "typeName": "finance"
+   },
+   {
+    "index": 5,
+    "text": "体育",
+    "typeName": "sports"
+   },
+   {
+    "index": 6,
+    "text": "国际",
+    "typeName": "internation_news"
+   },
+   {
+    "index": 7,
+    "text": "小说",
+    "typeName": "novel"
+   },
+   {
+    "index": 8,
+    "text": "电影",
+    "typeName": "movie"
+   },
+   {
+    "index": 9,
+    "text": "电视剧",
+    "typeName": "teleplay"
+   }
+  ],
+  "tag": [
+   {
+    "typeName": "category",
+    "text": "类型",
+    "content": [
+     "全部类型"
+    ],
+    "curIndex": 0
+   }
+  ]
+ },
+ "error": {
+  "code": 0,
+  "message": "api response ok"
+ }
+}

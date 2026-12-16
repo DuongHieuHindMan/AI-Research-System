@@ -1,0 +1,41 @@
+// "Nguồn cung": how many games/apps already carry a term in their title. One in-memory index of normalized titles
+// (shared games table + mobile apps), searched with indexOf over a single string; rebuilt when row counts change.
+import { db } from '../../db.js';
+import { termKey } from './util.js';
+
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+let idx = { sig: '', big: '', keys: new Set() };
+const memo = new Map(); // `${sig}|${termKey}` -> count (cleared when the index is rebuilt)
+
+const one = sql => { try { return db.prepare(sql).get(); } catch { return null; } }; // table may not exist yet
+
+function index() {
+  const g = one('SELECT COUNT(*) AS n, MAX(updated_at) AS m FROM games');
+  const a = one("SELECT COUNT(*) AS n FROM apps WHERE kind = 'game'");
+  const sig = `${g?.n ?? 0}|${g?.m ?? ''}|${a?.n ?? 0}`;
+  if (sig === idx.sig) return idx;
+  const keys = new Set();
+  for (const sql of ['SELECT title FROM games', "SELECT title FROM apps WHERE kind = 'game'"]) {
+    try { for (const r of db.prepare(sql).iterate()) { const k = termKey(r.title); if (k) keys.add(k); } } catch { /* table missing */ }
+  }
+  // a title that only differs by store/platform counts once
+  idx = { sig, keys, big: `\n${[...keys].map(k => ` ${k} `).join('\n')}\n` };
+  memo.clear();
+  return idx;
+}
+
+/** True when a term equals a known game title (used for is_game at save time). */
+export const isKnownTitle = key => index().keys.has(key);
+
+/** Number of distinct normalized titles containing the term; null when the term is too short to mean anything. */
+export function supplyOf(key) {
+  if (!key || key.length < (CJK.test(key) ? 2 : 3)) return null;
+  const { big } = index();
+  const hit = memo.get(key);
+  if (hit !== undefined) return hit;
+  const needle = CJK.test(key) ? key : ` ${key} `;
+  let n = 0;
+  for (let at = big.indexOf(needle); at >= 0 && n < 9999; at = big.indexOf(needle, at + needle.length)) n++;
+  memo.set(key, n);
+  return n;
+}

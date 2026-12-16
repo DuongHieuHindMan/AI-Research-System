@@ -31,7 +31,7 @@ export function foldBands(rows) {
 const folded = metrics => Object.fromEntries(foldBands(Object.entries(metrics ?? {}).map(([metric, m]) => ({ ...m, metric }))).map(r => [r.metric, r]));
 
 // Inline SVG line through one metric's history, oldest first.
-function sparkline(points) {
+export function sparkline(points) {
   if (points.length < 2) return '';
   const values = points.map(p => p.value);
   const [lo, hi] = [Math.min(...values), Math.max(...values)];

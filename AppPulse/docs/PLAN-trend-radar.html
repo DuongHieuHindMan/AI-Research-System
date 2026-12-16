@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Kế hoạch: Google Trends → Trend Radar</title>
+<style>
+:root{--bg:#0f1218;--card:#171b24;--fg:#e6e9ef;--mut:#9aa3b2;--acc:#6aa8ff;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--bd:#262c38}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 10px;border-bottom:1px solid var(--bd);padding-bottom:6px}
+h3{font-size:16px;margin:18px 0 6px}.mut{color:var(--mut)}
+table{border-collapse:collapse;width:100%;margin:8px 0;background:var(--card);border-radius:8px;overflow:hidden}
+th,td{border-bottom:1px solid var(--bd);padding:7px 10px;text-align:left;vertical-align:top;font-size:14px}th{color:var(--mut);font-weight:600}
+.b{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.ok{background:#173b2c;color:var(--ok)}.warn{background:#3d3018;color:var(--warn)}.bad{background:#3d1d1f;color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 18px;margin:10px 0}
+code{background:#222838;padding:1px 5px;border-radius:4px;font-size:13px}
+ol li,ul li{margin:3px 0}.flow{font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre;overflow:auto}
+</style></head><body><main>
+<h1>Kế hoạch: mục “Google Trends” → <b>Trend Radar</b></h1>
+<p class="mut">AppPulse · 16/12/2026 · Mục tiêu: thấy keyword đang hot trên nhiều nền tảng để tìm cơ hội làm sản phẩm. Trạng thái nguồn dưới đây là kết quả gọi thử thật từ máy này hôm nay, không phải phỏng đoán.</p>
+
+<h2>1. Hiện tại</h2>
+<div class="card">
+<ul>
+<li>Module <code>src/modules/trends/</code> (772 dòng) có 2 nguồn: <b>Google Trends RSS</b> (5 quốc gia, mỗi nước ~10 keyword/ngày + Google Suggest) và <b>YouTube</b> (video gaming qua RSS kênh/tìm kiếm).</li>
+<li>Bảng riêng <code>google_trends</code> và <code>youtube_videos</code>; UI là danh sách keyword và video. Chỉ xem được <i>"hôm nay cái gì hot"</i>, chưa so được giữa các nền tảng, chưa biết keyword đang lên hay xuống, và chưa nối với kho game để thấy chỗ trống thị trường.</li>
+</ul>
+</div>
+
+<h2>2. Nguồn trending: gọi thử thật 16/12</h2>
+<table>
+<tr><th>Nền tảng</th><th>Cách lấy</th><th>Kết quả thử</th><th>Đề xuất</th></tr>
+<tr><td>Google Search</td><td>Trends RSS <code>trending/rss?geo=</code> (đang dùng)</td><td><span class="b ok">200 · 10/nước</span></td><td>Giữ, thêm VN và nhiều nước hơn</td></tr>
+<tr><td>Google / YouTube autocomplete</td><td><code>suggestqueries.google.com</code> <code>ds=yt</code></td><td><span class="b ok">200 · 10 gợi ý</span></td><td>Dùng để <b>mở rộng</b> keyword dài (long-tail), không phải để phát hiện keyword mới</td></tr>
+<tr><td>YouTube</td><td>Trang <code>/feed/trending</code></td><td><span class="b bad">0 video</span> (YouTube đã bỏ trang Trending)</td><td>YouTube Data API <code>videos?chart=mostPopular</code>: <b>cần key miễn phí</b> (10.000 đơn vị/ngày). Không có key thì giữ nguồn RSS hiện tại</td></tr>
+<tr><td>X (Twitter)</td><td>getdaytrends.com, trends24.in (HTML)</td><td><span class="b ok">200 · ~50–70 trend/nước</span></td><td>Thêm getdaytrends (có tweet volume), trends24 làm dự phòng</td></tr>
+<tr><td>TikTok</td><td>Creative Center API</td><td><span class="b bad">40101 no permission</span></td><td>Cần header có chữ ký ẩn danh, dễ hỏng. Phương án: <b>Pha 3</b>, hoặc dùng dịch vụ trả phí (Apify)</td></tr>
+<tr><td>Douyin</td><td><code>douyin.com/aweme/v1/web/hot/search/list</code></td><td><span class="b bad">200 rỗng</span> (cần cookie và chữ ký)</td><td>Thay bằng <b>Baidu hot</b> và <b>Bilibili hot</b> để có tín hiệu Trung Quốc. Douyin để Pha 3</td></tr>
+<tr><td>Baidu</td><td><code>top.baidu.com/api/board</code></td><td><span class="b ok">200 JSON</span></td><td>Thêm vào (hot search TQ, có chỉ số nhiệt)</td></tr>
+<tr><td>Bilibili</td><td><code>api.bilibili.com/.../search/square</code></td><td><span class="b ok">200 · 50 keyword</span></td><td>Thêm vào (giới trẻ, game, anime TQ)</td></tr>
+<tr><td>Weibo</td><td><code>weibo.com/ajax/side/hotSearch</code></td><td><span class="b bad">403</span></td><td>Bỏ qua</td></tr>
+<tr><td>Facebook</td><td>Không có trending công khai (CrowdTangle đã đóng 2024)</td><td><span class="b bad">400</span></td><td><b>Không làm được</b>, nói rõ trên UI</td></tr>
+<tr><td>Reddit</td><td><code>/r/x/hot.json</code></td><td><span class="b warn">403</span> nếu không đăng nhập</td><td>Cần OAuth app miễn phí (client id/secret). Pha 3</td></tr>
+<tr><td>Wikipedia</td><td>Pageviews top API</td><td><span class="b ok">200 · 1000 bài/ngày</span></td><td>Thêm: tín hiệu "người ta đang tìm hiểu gì", có số lượt xem thật</td></tr>
+</table>
+<p class="mut">Có sẵn trong app, dùng làm tín hiệu "nguồn cung": Steam/Console/Web/Roblox/Mobile catalogs (CCU, số bản, lượt chơi).</p>
+
+<h2>3. Thiết kế: ít code mới nhất</h2>
+<div class="card flow">nguồn (1 file/nguồn) ──► trend_terms(source, geo, term, rank, score, url, day)
+                                        │
+                     chuẩn hóa term (bỏ dấu, lowercase, #) = term_key
+                                        │
+            ┌───────────────────────────┼──────────────────────────────┐
+     Độ phủ: số nền tảng       Đà tăng: mới xuất hiện,        Nguồn cung: số game/app
+     cùng có term_key          hạng tăng so với hôm qua      trùng term trong DB (LIKE)
+            └───────────────────────────┴──────────────────────────────┘
+                                        ▼
+                        Điểm cơ hội = phủ × đà tăng ÷ (1 + nguồn cung)</div>
+<ul>
+<li><b>Một bảng mới</b> <code>trend_terms</code>, khóa <code>(source, geo, term_key, day)</code>, để lưu lịch sử hằng ngày. Đà tăng chỉ là phép so sánh với ngày trước, không cần thuật toán gì thêm. Bảng <code>google_trends</code>/<code>youtube_videos</code> cũ giữ nguyên để API cũ và snapshot không đổi.</li>
+<li><b>Mỗi nguồn 1 file</b> trong <code>src/modules/trends/sources/</code>, theo hợp đồng nguồn hiện có (<code>{id,label,fetch}</code> trả về items). Không đụng phần lõi.</li>
+<li><b>Ghép keyword giữa các nền tảng bằng <code>term_key</code></b>, cùng cách console/web đã làm với tên game. Không dịch tự động; keyword tiếng Trung chỉ ghép được với keyword tiếng Trung. Nếu cần ghép đa ngôn ngữ thì sẽ cân nhắc sau.</li>
+<li><b>Nguồn cung</b>: đếm game/app trong DB có tên chứa term, dùng SQL <code>LIKE</code> trên các bảng đã có. Ít đối thủ + đang hot = cơ hội.</li>
+<li><b>Lọc chủ đề</b>: mặc định "Tất cả". Bật lọc "Game / giải trí" dùng danh mục có sẵn từ nguồn (Google Trends có category, Baidu có tab), cộng với danh sách từ khóa game đang có trong <code>is_gaming</code>.</li>
+<li><b>Lịch sử</b>: tự xóa dữ liệu cũ hơn 90 ngày (1 câu <code>DELETE</code> sau sync) để DB không phình.</li>
+</ul>
+
+<h2>4. Giao diện: đổi tên mục thành “Trend Radar”</h2>
+<table>
+<tr><th>Tab (chip như Console/Web)</th><th>Nội dung</th></tr>
+<tr><td><b>Cơ hội</b> (mặc định)</td><td>Keyword xếp theo điểm cơ hội. Mỗi keyword hiện: các nền tảng đang có nó (badge), đà tăng (mới / ↑ N hạng), số game hiện có trong kho, nút mở Google Trends explore</td></tr>
+<tr><td><b>Đa nền tảng</b></td><td>Keyword xuất hiện ở ≥ 2 nền tảng</td></tr>
+<tr><td>Google · X · YouTube · Baidu · Bilibili · Wikipedia</td><td>Danh sách gốc của từng nguồn (hạng, chỉ số nhiệt hoặc lượt xem, link)</td></tr>
+<tr><td>Bộ lọc</td><td>Quốc gia (VN, US, JP, KR, TW, BR, ID, …), chủ đề (Tất cả / Game), khoảng ngày (hôm nay / 7 ngày)</td></tr>
+<tr><td>Chi tiết keyword</td><td>Biểu đồ hạng theo ngày trên từng nền tảng (dùng lại sparkline có sẵn), gợi ý long-tail từ autocomplete, top game/app trùng term kèm CCU hoặc số bản</td></tr>
+</table>
+
+<h2>5. Các pha</h2>
+<h3>Pha 1: dữ liệu (không cần key)</h3>
+<ol>
+<li>Bảng <code>trend_terms</code> + chuẩn hóa <code>term_key</code>; nguồn Google RSS ghi thêm vào bảng mới.</li>
+<li>Nguồn mới: X (getdaytrends), Baidu, Bilibili, Wikipedia top; autocomplete làm phần mở rộng trong trang chi tiết.</li>
+<li>Test offline bằng fixture cho từng parser; chạy sync thật trên DB tạm.</li>
+</ol>
+<h3>Pha 2: chấm điểm cơ hội + UI</h3>
+<ol><li>API <code>/api/trends/radar?tab=&amp;geo=&amp;topic=&amp;days=</code>, gồm các tab Cơ hội và Đa nền tảng.</li><li>UI dạng chip tab, trang chi tiết keyword, xóa dữ liệu cũ hơn 90 ngày.</li></ol>
+<h3>Pha 3: tùy chọn, cần key hoặc dễ hỏng</h3>
+<ul><li>YouTube Data API mostPopular (<code>YOUTUBE_API_KEY</code>, miễn phí)</li><li>Reddit OAuth (miễn phí)</li><li>TikTok Creative Center và Douyin hot (cần chữ ký, có thể vỡ bất cứ lúc nào), hoặc dịch vụ trả phí</li></ul>
+<p class="mut"><b>Không làm:</b> Facebook (không có nguồn công khai), Weibo (403), dịch keyword đa ngôn ngữ, AI tóm tắt keyword. Có thể thêm sau nếu bạn cần.</p>
+
+<h2>6. Đã chốt 16/12</h2>
+<div class="card"><ol>
+<li>Lấy tất cả keyword, lọc Game là tùy chọn.</li><li>Quốc gia: VN, US, JP, KR, TW, ID, BR + Trung Quốc.</li>
+<li>Người dùng sẽ tạo key YouTube Data API và Reddit (nguồn tự tắt khi chưa có key).</li>
+<li>TikTok/Douyin dùng cách miễn phí trước. Kiểm tra lại: <b>Douyin hot billboard</b> <code>iesdouyin.com/web/api/v2/hotsearch/billboard/word/</code> trả <span class="b ok">200 · 50 keyword + hot_value</span> không cần key. Trong tài liệu nguồn còn có 巨量算数 (trendinsight.oceanengine.com, chỉ số tìm kiếm Douyin), MomoRank và 引力引擎 (bảng Douyin/TikTok mini game), cùng tophub.today (tổng hợp hot list). TikTok Creative Center: thử header ký ẩn danh.</li>
+</ol></div>
+<h2 class="mut">Câu hỏi ban đầu</h2>
+<ol>
+<li><b>Quốc gia ưu tiên?</b> Đề xuất: VN, US, JP, KR, TW, ID, BR (+ CN qua Baidu/Bilibili).</li>
+<li><b>Phạm vi chủ đề:</b> tất cả keyword, rồi lọc Game là tùy chọn (đề xuất), hay chỉ giữ keyword game/giải trí?</li>
+<li><b>Có chấp nhận lấy key miễn phí</b> cho YouTube Data API và Reddit không? Nếu không, Pha 3 chỉ còn TikTok/Douyin dạng thử nghiệm.</li>
+<li><b>TikTok/Douyin:</b> thử chữ ký ẩn danh (miễn phí, dễ vỡ) hay dùng dịch vụ trả phí (ổn định, khoảng $30–50/tháng)?</li>
+</ol>
+</main></body></html>

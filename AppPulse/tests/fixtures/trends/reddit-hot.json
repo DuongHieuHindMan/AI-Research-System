@@ -1,0 +1,27 @@
+{
+ "kind": "Listing",
+ "data": {
+  "children": [
+   {
+    "kind": "t3",
+    "data": {
+     "title": "Pinned rules",
+     "ups": 5,
+     "stickied": true,
+     "subreddit": "gaming",
+     "permalink": "/r/gaming/comments/a/x/"
+    }
+   },
+   {
+    "kind": "t3",
+    "data": {
+     "title": "New Zelda screenshot",
+     "ups": 23456,
+     "stickied": false,
+     "subreddit": "gaming",
+     "permalink": "/r/gaming/comments/b/y/"
+    }
+   }
+  ]
+ }
+}

@@ -13,7 +13,7 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-const sourceSettings = (p, s) => getSetting(`source:${p.id}/${s.id}`, {});
+const sourceSettings = (p, s) => ({ enabled: s.enabled, ...getSetting(`source:${p.id}/${s.id}`, {}) }); // a source may ship enabled:false (e.g. robots.txt disallow)
 
 export async function runSource(p, s) {
   const t0 = Date.now();
