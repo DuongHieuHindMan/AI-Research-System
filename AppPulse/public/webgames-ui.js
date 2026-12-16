@@ -15,9 +15,9 @@ const drawerBody = $('#drawerBody');
 
 const METRIC_LABEL = {
   plays: 'Lượt chơi', votes: 'Lượt bình chọn', likes: 'Lượt thích', rating: 'Điểm đánh giá (0–100)',
-  quality: 'Điểm chất lượng GamePix (0–100)', votes_30d: 'Phiếu bình chọn trong 30 ngày', rank: 'Hạng trên site',
+  quality: 'Điểm chất lượng GamePix (0–100)', votes_30d: 'Phiếu bình chọn trong 30 ngày', plays_30d: 'Lượt chơi tăng trong 30 ngày', rank: 'Hạng trên site',
 };
-const METRIC_ORDER = ['plays', 'votes', 'likes', 'rating', 'quality', 'votes_30d', 'rank'];
+const METRIC_ORDER = ['plays', 'votes', 'likes', 'rating', 'quality', 'plays_30d', 'votes_30d', 'rank'];
 
 const state = {
   tab: 'all', // 'all' | a site id | 'top' (cross-site ranking from the shared metrics)
@@ -252,7 +252,7 @@ const num = v => (v == null ? NIL : compact(v));
 
 function tableHtml(rows) {
   const has = k => rows.some(g => g[k] != null);
-  const showPlays = has('plays'), showVotes = has('votes'), showRating = has('rating');
+  const showPlays = has('plays'), showVotes = has('votes'), showRating = has('rating'), showGain = has('gain_30d');
   return `<table class="data-table signal-table steam-table web-table">
     <thead><tr>
       ${sortTh('rank', 'Hạng', 'num')}
@@ -262,6 +262,7 @@ function tableHtml(rows) {
       ${showPlays ? sortTh('plays', 'Lượt chơi', 'num') : ''}
       ${showVotes ? sortTh('votes', 'Bình chọn', 'num') : ''}
       ${showRating ? sortTh('rating', 'Điểm', 'num') : ''}
+      ${showGain ? sortTh('gain_30d', '+30 ngày', 'num') : ''}
       ${sortTh('released', 'Phát hành')}
       ${has('updated') ? sortTh('updated', 'Cập nhật') : ''}
       <th scope="col"><span>Tags</span></th>
@@ -282,6 +283,7 @@ function tableHtml(rows) {
       ${showPlays ? `<td class="num">${num(g.plays)}</td>` : ''}
       ${showVotes ? `<td class="num">${num(g.votes)}</td>` : ''}
       ${showRating ? `<td class="num">${g.rating == null ? NIL : esc(g.rating)}</td>` : ''}
+      ${showGain ? `<td class="num">${g.gain_30d == null ? NIL : `+${num(g.gain_30d)}`}</td>` : ''}
       <td>${dateCell(g.released)}</td>
       ${has('updated') ? `<td>${dateCell(g.updated)}</td>` : ''}
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 3).join(' · ')) || NIL}</td>

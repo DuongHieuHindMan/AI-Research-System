@@ -62,7 +62,7 @@ export function listWebGames(params, sourceIds) {
   return { total: rows.length, page, pageSize, genres, sources, rows: rows.slice((page - 1) * pageSize, page * pageSize) };
 }
 
-const SORT = { rank: 'rank', title: 'title COLLATE NOCASE', released: 'released', updated: 'updated', plays: 'plays', votes: 'votes', rating: 'rating' };
+const SORT = { rank: 'rank', title: 'title COLLATE NOCASE', released: 'released', updated: 'updated', plays: 'plays', votes: 'votes', rating: 'rating', gain_30d: 'gain_30d' };
 
 /**
  * GET /api/webgames?site=<id|''>&q=&genre=&sort=&dir=&page=&page_size= : one site's listings (or all sites), paged in SQL.
@@ -88,7 +88,7 @@ export function listWebSite(params, sources) {
   // missing values last whatever the direction
   const order = sort === 'rank' ? `rank ${dir}, title COLLATE NOCASE` : `(${SORT[sort].split(' ')[0]} IS NULL), ${SORT[sort]} ${dir}, rank, title COLLATE NOCASE`;
   const rows = db.prepare(`SELECT * FROM web_games ${filter} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, pageSize, (page - 1) * pageSize)
-    .map(r => ({ ...toGame(r), plays: r.plays, votes: r.votes, rating: r.rating }));
+    .map(r => ({ ...toGame(r), plays: r.plays, votes: r.votes, rating: r.rating, gain_30d: r.gain_30d }));
   const counts = Object.fromEntries(db.prepare('SELECT source, COUNT(*) AS n FROM web_games GROUP BY source').all().map(r => [r.source, r.n]));
   const sites = sources.map(s => ({ id: s.id, label: s.short ?? s.label, name: s.label, count: counts[s.id] ?? 0 }));
   return { site, total, page, pageSize, genres, sites, all: Object.values(counts).reduce((a, b) => a + b, 0), rows };

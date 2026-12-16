@@ -128,3 +128,21 @@ test('migrate is additive on an old table; save merges one game across sites; li
   web.sync.save([mk('crazygames', [many[0]])], { platform: web });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM web_games WHERE source = 'crazygames'").get().n, 4);
 });
+
+test('game-analytics list pages: yt-playables plays/+30/date, votes columns of Poki-style and Yandex tables', async () => {
+  const ga = await src('game-analytics');
+  const yt = (await src('yt-playables')).toRows(ga.parseTable(read('ga-yt-playables.html')));
+  assert.equal(yt.length, 4);
+  assert.equal(yt[0].title, 'Tall Man Run');
+  assert.equal(yt[0].id, 'yt:tall-man-run-1489');
+  assert.deepEqual(yt[0].stats.plays, [115000000, 'estimate']);
+  assert.deepEqual(yt[0].stats.plays_30d, [1636364, 'estimate']);
+  assert.equal(yt[0].released, '2024-02-20');
+  assert.ok(yt[0].play_url.startsWith('https://www.youtube.com/playables/') && yt[0].store_url.startsWith('https://game-analytics.ru/yt-playables/games/'));
+  assert.equal(yt[3].stats.plays_30d, undefined); // '—' cell is a missing value, not 0
+  const cg = ga.parseTable(read('ga-list-crazy.html'))[0];
+  assert.deepEqual([cg.title, cg.votes, cg.gain, cg.plays], ['Bloxd.io', 8304805, 156452, null]);
+  const yg = ga.parseTable(read('ga-list-yg.html'))[0];
+  assert.deepEqual([yg.votes, yg.gain, yg.published], [65778, 11, '2018-11-15']);
+  assert.throws(() => ga.parseTable('<html></html>'), /game-analytics/);
+});

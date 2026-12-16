@@ -8,7 +8,7 @@ import { getWebGame, listWebGames, listTop, listWebSite, webRef } from './repo.j
 import { titleKey } from './util.js';
 
 // Columns added after the first release; ALTER only when missing so an old database upgrades in place.
-const ADDED = { title_key: 'TEXT', plays: 'INTEGER', votes: 'INTEGER', rating: 'REAL', updated: 'TEXT' };
+const ADDED = { title_key: 'TEXT', plays: 'INTEGER', votes: 'INTEGER', rating: 'REAL', updated: 'TEXT', gain_30d: 'INTEGER' };
 
 // The original response counts only the three first portals; the snapshot test pins it.
 const LEGACY_SOURCES = ['gamedistribution', 'freetogame', 'itch'];
@@ -19,7 +19,7 @@ const web = {
   order: 30,
   api: 'webgames',
   ui: { script: './webgames-ui.js', init: 'initWebGames' },
-  sourcePriority: ['crazygames', 'poki', 'gamepix', 'game-analytics', 'armorgames'],
+  sourcePriority: ['crazygames', 'poki', 'gamepix', 'game-analytics', 'armorgames', 'yt-playables'],
 
   migrate(db) {
     db.exec(`
@@ -64,8 +64,8 @@ const web = {
       const ins = db.prepare(`
         INSERT OR REPLACE INTO web_games (
           id, source, title, developer, genre, platform, thumbnail, play_url, store_url, released, rank,
-          tags_json, screenshots_json, description, mobiles_json, synced_at, title_key, plays, votes, rating, updated
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)
+          tags_json, screenshots_json, description, mobiles_json, synced_at, title_key, plays, votes, rating, updated, gain_30d
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?)
       `);
       const ok = results.filter(r => !r.error && r.items.length);
       const shared = [];
@@ -80,7 +80,7 @@ const web = {
             const st = g.stats ?? {};
             ins.run(g.id, g.source, g.title, g.developer, g.genre, g.platform, g.thumbnail, g.play_url, g.store_url,
               g.released, g.rank, JSON.stringify(g.tags), JSON.stringify(g.screenshots), g.description, nowIso, key,
-              st.plays?.[0] ?? null, st.votes?.[0] ?? null, st.rating?.[0] ?? st.quality?.[0] ?? null, g.updated ?? null);
+              st.plays?.[0] ?? null, st.votes?.[0] ?? null, st.rating?.[0] ?? st.quality?.[0] ?? null, g.updated ?? null, st.plays_30d?.[0] ?? st.votes_30d?.[0] ?? null);
             // one shared row per title and site: a second listing with the same title must not overwrite its numbers
             g.skipShared = !key || keys.has(key);
             if (g.skipShared) continue;
