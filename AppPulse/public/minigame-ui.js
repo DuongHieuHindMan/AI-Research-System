@@ -4,8 +4,9 @@
 // the icons are asked for without a referrer.
 import { accountsReady, favoriteButton, onAccountChange, signedIn } from './account.js';
 import { mediaSection, openMedia } from './drawer.js';
-import { ageCell, perStore, sortHead, storeLogo } from './signals-ui.js';
-import { $, api, compact, copyName, esc, icon, iconUrl, isAdmin, isOwner, money, NIL, positionMenu, retryImage, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+import { sortHead, storeLogo } from './signals-ui.js';
+import { versionCells, versionHeads } from './app-versions.js';
+import { $, api, copyName, esc, icon, iconUrl, isAdmin, isOwner, NIL, positionMenu, retryImage, safeUrl, STORE_NAME, toast } from './ui.js';
 
 const PLATFORMS = { wx: 'WeChat', dy: 'Douyin' };
 const PLATFORM_LOGO = { wx: '/img/wechat.svg', dy: '/img/douyin.svg' };
@@ -35,8 +36,8 @@ const GENRES = {
 };
 // "其他 · 其他" says Other once.
 const genreText = genre => [...new Set(genre.split(' · ').map(g => GENRES[g] ?? g))].join(' · ');
-// The iOS figures the table sorts by; none is the list's own rank order.
-const SORTS = ['released', 'revenue_month', 'downloads_month'];
+// The app versions' figures the table sorts by; none is the list's own rank order.
+const SORTS = ['released', 'installs_total', 'downloads_daily', 'revenue_month', 'downloads_month'];
 const view = $('#miniView');
 const tabs = $('#miniTabs');
 const bar = $('#miniBar');
@@ -285,27 +286,6 @@ const apkCell = apk => {
   return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(apk.pkg)}">${esc(APK_SOURCES[apk.source] ?? apk.source)}${icon('external')}</a>` : NIL;
 };
 
-// The game's app versions, drawn like the Game column of the store tabs: the first one's name with a logo per store. A
-// tracked one opens its own panel, else its store page.
-function appCell(listings) {
-  const [main] = listings;
-  const url = safeUrl(main.url);
-  const title = esc(main.title);
-  const link = main.tracked ? `<a class="game-title" href="#app=${main.store}:${encodeURIComponent(main.id)}" title="${title}">${title}</a>`
-    : url ? `<a class="game-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${title}">${title}</a>`
-      : `<span class="game-title" title="${title}">${title}</span>`;
-  const dev = main.tracked ? `<a class="dev" href="#dev=${main.store}:${encodeURIComponent(main.id)}" title="Xem các game của nhà phát hành">${esc(main.developer)}</a>`
-    : `<span class="dev" title="${esc(main.developer)}">${esc(main.developer)}</span>`;
-  const logos = listings.map(l => `<img class="game-store" src="${STORE_LOGO[l.store]}" alt="${STORE_NAME[l.store]}" title="${STORE_NAME[l.store]}" width="14" height="14">`).join('');
-  return `<div class="game">
-    <img class="game-icon" src="${esc(iconUrl(main.icon, 72))}" alt="" width="36" height="36" loading="lazy" decoding="async">
-    <div class="game-text">
-      <div class="game-head">${logos}${link}${copyName(main.title)}</div>
-      <div class="game-sub">${dev}</div>
-    </div>
-  </div>`;
-}
-
 // The Hạng header opens the lists to sort by; the picked one is ticked.
 function rankHead() {
   const items = Object.entries(RANKS).map(([list, label]) =>
@@ -322,12 +302,10 @@ function rankHead() {
 function tableHtml({ rows }) {
   const th = (label, cls = '') => `<th scope="col"${cls ? ` class="${cls}"` : ''}><span>${label}</span></th>`;
   const sorted = sortHead({ sort: state.sort, dir: state.dir });
-  const lines = (listings, cell) => (listings.length ? perStore(listings, cell) : NIL);
   return `<table class="data-table signal-table minigame-table">
     <thead><tr>
       ${th('Web', 'mini-web')}${rankHead()}${th('Game', 'col-game')}${th('Thể loại', 'mini-genre')}${th('APK')}
-      ${th('Bản app', 'mini-ios')}<th scope="col" class="signal-stores" aria-label="Cửa hàng"><span></span></th>
-      ${sorted('released', 'Ngày phát hành')}${sorted('revenue_month', 'Doanh thu\ntháng', 'num mini-2line')}${sorted('downloads_month', 'Lượt tải\ntháng', 'num mini-2line')}
+      ${versionHeads(sorted)}
     </tr></thead>
     <tbody>${rows.map(a => `<tr data-href="#mini=${a.platform}:${encodeURIComponent(a.id)}"${a.fresh ? ' class="is-fresh"' : ''}>
       <td class="mini-web signal-extra">${platformCell(a.platform)}</td>
@@ -335,11 +313,7 @@ function tableHtml({ rows }) {
       <td class="col-game">${gameCell(a)}</td>
       <td class="mini-genre signal-extra">${a.genre ? esc(genreText(a.genre)) : NIL}</td>
       <td class="signal-extra">${apkCell(a.apk)}</td>
-      <td class="mini-ios signal-extra">${a.listings.length ? appCell(a.listings) : NIL}</td>
-      <td class="signal-stores signal-extra">${lines(a.listings, logoCell(a))}</td>
-      <td class="signal-extra">${lines(a.listings, ageCell)}</td>
-      <td class="num signal-extra" data-field="revenue">${lines(a.listings, l => money(l.revenue_month))}</td>
-      <td class="num signal-extra" data-field="downloads">${lines(a.listings, l => compact(l.downloads_month || null))}</td>
+      ${versionCells(a.listings, logoCell(a))}
     </tr>`).join('')}</tbody>
   </table>`;
 }

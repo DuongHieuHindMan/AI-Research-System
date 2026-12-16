@@ -1480,6 +1480,36 @@ export function ensureShareToken(email, renew = false) {
   return token;
 }
 
+/**
+ * Fills a game's store versions (a mini game's listings, a Steam or web game's mobiles) with the figures the store tabs
+ * show: lifetime downloads, daily downloads and the latest month, from the app's own row when it is tracked, so they are
+ * as fresh as the store tabs'. An untracked one keeps what it was saved with.
+ */
+export function withAppFigures(listings) {
+  if (!Array.isArray(listings) || !listings.length) return [];
+  const get = db.prepare(`SELECT title, developer, icon, url, released, installs, installs_text, downloads_exact,
+    downloads_lifetime, downloads_daily, downloads_month, revenue_month FROM apps WHERE store = ? AND id = ?`);
+  return listings.map(l => {
+    const a = get.get(l.store, String(l.id));
+    if (!a) return l;
+    return {
+      ...l,
+      title: l.title || a.title,
+      developer: l.developer || a.developer || '',
+      icon: l.icon || a.icon || '',
+      url: l.url || a.url || '',
+      released: a.released || l.released || null,
+      tracked: true,
+      installs_total: a.downloads_exact ?? a.downloads_lifetime ?? a.installs ?? l.installs_total ?? null,
+      installs_text: a.installs_text ?? l.installs_text ?? null,
+      downloads_daily: a.downloads_daily ?? l.downloads_daily ?? null,
+      daily_method: a.downloads_daily != null ? null : (l.daily_method ?? null),
+      revenue_month: Math.max(l.revenue_month ?? 0, a.revenue_month ?? 0),
+      downloads_month: Math.max(l.downloads_month ?? 0, a.downloads_month ?? 0),
+    };
+  });
+}
+
 export function listMinigames(params, userEmail) {
   const view = params.get('view');
   const rankList = params.get('rank') || 'bestseller';
@@ -1510,7 +1540,7 @@ export function listMinigames(params, userEmail) {
       rising: Boolean(r.rising),
       ranks,
       apk: parseJson(r.apk_json, null),
-      listings: parseJson(r.listings_json, []),
+      listings: withAppFigures(parseJson(r.listings_json, [])),
     };
   });
 
@@ -1618,7 +1648,7 @@ export function listSteam(params) {
     page,
     pageSize,
     tags,
-    rows: rows.slice((page - 1) * pageSize, page * pageSize),
+    rows: rows.slice((page - 1) * pageSize, page * pageSize).map(g => ({ ...g, mobiles: withAppFigures(g.mobiles) })),
   };
 }
 
@@ -1686,7 +1716,7 @@ export function listWebGames(params) {
     pageSize,
     genres,
     sources,
-    rows: rows.slice((page - 1) * pageSize, page * pageSize),
+    rows: rows.slice((page - 1) * pageSize, page * pageSize).map(g => ({ ...g, mobiles: withAppFigures(g.mobiles) })),
   };
 }
 

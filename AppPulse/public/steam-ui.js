@@ -1,6 +1,7 @@
 // Steam (SteamDB · SteamSpy · Steam Charts) section.
-import { $, api, compact, copyName, COUNTRY_NAMES, dateCell, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+import { $, api, compact, copyName, COUNTRY_NAMES, dateCell, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
+import { versionCells, versionHeads } from './app-versions.js';
 
 const view = $('#steamView');
 const bar = $('#steamBar');
@@ -218,7 +219,7 @@ function tableHtml(rows) {
       ${sortTh('revenue', 'Doanh thu ước tính', 'num')}
       ${sortTh('owners', 'Lượt sở hữu', 'num')}
       <th scope="col"><span>SteamDB</span></th>
-      <th scope="col"><span>Bản Mobile</span></th>
+      ${versionHeads()}
     </tr></thead>
     <tbody>${rows.map(g => `<tr data-href="#steam=${encodeURIComponent(g.id)}">
       <td class="col-game"><div class="game">
@@ -235,7 +236,7 @@ function tableHtml(rows) {
       <td class="num" data-field="revenue">${money(g.revenue_est)}</td>
       <td class="num" data-field="downloads">${compact(g.owners_est)}</td>
       <td><a class="ext-pill" href="https://steamdb.info/app/${encodeURIComponent(g.id)}/charts/" target="_blank" rel="noopener noreferrer" title="Xem biểu đồ CCU & giá trên SteamDB">SteamDB${icon('external')}</a></td>
-      <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
+      ${versionCells(g.mobiles)}
     </tr>`).join('')}</tbody>
   </table>`;
 }

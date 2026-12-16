@@ -696,6 +696,12 @@ function buildGpListing(pkg, st, trackedMap, detail = null) {
     released: detail?.released || st?.release_date || null,
     revenue_month: st?.revenue || 0,
     downloads_month: st?.downloads || 0,
+    // Google Play's own install count, and the daily average since release it gives (the store tabs' Tổng lượt tải
+    // and Lượt tải ngày); a tracked app's come from its row when the table is read (withAppFigures in db.js).
+    installs_total: detail?.downloads_exact ?? detail?.installs ?? null,
+    installs_text: detail?.installs_text ?? null,
+    downloads_daily: detail?.downloads_daily ?? null,
+    daily_method: detail?.downloads_daily != null ? 'lifetime' : null,
     tracked: false,
     byIcon: false,
   };
@@ -901,11 +907,12 @@ export async function enrichMinigames(games, { trackedApps = [], pairedIosByGp =
   const globalIosIds = [...new Set([...globalIosCandidatesByKey.values()].flat().map(x => String(x.trackId)))];
   const stGlobalIosMap = globalIosIds.length ? await fetchSensorTowerBatch('ios', globalIosIds) : new Map();
 
-  // 8. Fetch missing release dates/icons for matched GP apps (only the few where ST omitted release_date)
+  // 8. Google Play's page for every matched GP app not tracked: its install count (Tổng lượt tải, Lượt tải ngày), and
+  // the release date or icon Sensor Tower left out
   const gpDetailsByPkg = new Map();
   const gpNeedDetail = [...new Set(
     [...gpMatchByKey.values()]
-      .filter(h => !trackedByKey.has(`gp:${h.pkg}`) && (!h.st.release_date || !h.st.icon_url))
+      .filter(h => !trackedByKey.has(`gp:${h.pkg}`))
       .map(h => h.pkg)
   )];
   await runPool(gpNeedDetail, 5, async pkg => {

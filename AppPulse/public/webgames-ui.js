@@ -1,6 +1,7 @@
 // Web Game section (GameDistribution HTML5 · FreeToGame Browser · itch.io WebGL/HTML5).
-import { $, api, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+import { $, api, copyName, dateCell, esc, icon, isAdmin, NIL, onPageChange, pagerHtml, safeUrl, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
+import { versionCells, versionHeads } from './app-versions.js';
 
 const view = $('#webView');
 const bar = $('#webBar');
@@ -227,7 +228,7 @@ function tableHtml(rows) {
       <th scope="col"><span>Nền tảng</span></th>
       ${sortTh('released', 'Phát hành')}
       <th scope="col"><span>Tags</span></th>
-      <th scope="col"><span>Bản Mobile</span></th>
+      ${versionHeads()}
       <th scope="col"><span>Chơi</span></th>
     </tr></thead>
     <tbody>${rows.map(g => `<tr data-href="#web=${encodeURIComponent(g.id)}">
@@ -244,7 +245,7 @@ function tableHtml(rows) {
       <td class="muted">${esc(g.platform)}</td>
       <td>${dateCell(g.released)}</td>
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 3).join(' · ')) || NIL}</td>
-      <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
+      ${versionCells(g.mobiles)}
       <td>${safeUrl(g.play_url) ? `<a class="ext-pill" href="${esc(safeUrl(g.play_url))}" target="_blank" rel="noopener noreferrer">Mở${icon('external')}</a>` : NIL}</td>
     </tr>`).join('')}</tbody>
   </table>`;
