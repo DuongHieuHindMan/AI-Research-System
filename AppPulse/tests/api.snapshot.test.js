@@ -32,7 +32,8 @@ const get = async p => {
   return { status: r.status, body: await r.json() };
 };
 // Keys that change with wall-clock time or per-run randomness, not with the refactor.
-const VOLATILE = new Set(['clientId', 'now', 'generatedAt', 'syncState', 'running', 'shareToken', 'token', 'day', 'today']);
+// latestDay / countryDays echo the fixture's sync day against the wall clock (the fixture is dated 2026-12-15): not a refactor signal.
+const VOLATILE = new Set(['clientId', 'now', 'generatedAt', 'syncState', 'running', 'shareToken', 'token', 'day', 'today', 'latestDay', 'countryDays']);
 const clean = v => {
   if (Array.isArray(v)) return v.map(clean);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !VOLATILE.has(k)).map(([k, x]) => [k, clean(x)]));
@@ -87,5 +88,5 @@ test('GET endpoints match snapshot', async () => {
     return;
   }
   const want = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
-  for (const p of Object.keys(want)) assert.deepEqual(out[p], want[p], `response changed: ${p}`);
+  for (const p of Object.keys(want)) assert.deepEqual(out[p], clean(want[p]), `response changed: ${p}`);
 });

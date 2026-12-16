@@ -1,6 +1,9 @@
-// Steam (SteamDB · SteamSpy · Steam Charts) section.
-import { $, api, compact, copyName, COUNTRY_NAMES, dateCell, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
+// Steam section: chip sub-tabs per list/source (Tất cả, Most Played, CCU live, Top Sellers, New & Trending, SteamSpy ...) and
+// "Top ước lượng" (games ranked by a third party's copies-sold / revenue estimate, every source side by side).
+// Data: GET /api/steam?tab=<id>, GET /api/steam/top, GET /api/steam/ref/:id (per-source numbers for the compare drawer).
+import { $, api, compact, copyName, COUNTRY_NAMES, esc, flagUrl, full, icon, isAdmin, money, NIL, onPageChange, pagerHtml, relativeAge, safeUrl, STORE_LOGO, STORE_NAME, toast } from './ui.js';
 import { mediaSection, openMedia } from './drawer.js';
+import { compareSection } from './generic-ui.js';
 
 const view = $('#steamView');
 const bar = $('#steamBar');
@@ -10,39 +13,53 @@ const sidebarFilters = $('#steamFilters');
 const dialog = $('#drawer');
 const drawerBody = $('#drawerBody');
 
+const REF_NOTE = 'Steam không công bố số bản bán, doanh thu hay lượt sở hữu của từng game: các số có nhãn Ước lượng hoặc Khoảng là ước lượng của bên thứ ba (Gamalytic, gamedata.live, Markan, SteamSpy), có sai số lớn, chỉ để tham khảo. CCU, hạng và giá là số Steam công bố.';
+const TOP_SOURCES = { gamalytic: 'Gamalytic', markan: 'Markan' }; // gamedata.live pages need the site's own slug: linked from the drawer
+const BY = { copies: 'Số bản bán', revenue: 'Doanh thu' };
+
 const state = {
+  tab: 'all',   // 'all' | a list id from the server | 'top'
+  by: 'copies', // 'copies' | 'revenue' (the top tab)
   q: '',
-  list: 'top',
   tag: '',
   tone: '',
-  sort: 'ccu',
+  sort: '',     // '' = the tab's own order (list rank; CCU for the whole catalog)
   dir: 'desc',
   page: 1,
   reqId: 0,
   current: null,
   currentApp: null,
   tags: [],
+  tabs: [],
+  estimates: { copies: 0, revenue: 0 },
 };
 
 let reload = () => {};
 
 export function readSteamParams(params) {
+  state.tab = params.get('tab') ?? 'all';
+  state.by = params.get('by') === 'revenue' ? 'revenue' : 'copies';
   state.q = params.get('q') ?? '';
-  state.list = params.get('list') ?? 'top';
   state.tag = params.get('tag') ?? '';
   state.tone = params.get('tone') ?? '';
-  state.sort = params.get('sort') ?? 'ccu';
+  state.sort = params.get('sort') ?? '';
   state.dir = params.get('dir') === 'asc' ? 'asc' : 'desc';
   state.page = Math.max(1, Number(params.get('page')) || 1);
 }
 
 function steamParams() {
   const params = new URLSearchParams({ kind: 'steam' });
-  if (state.list !== 'top') params.set('list', state.list);
+  if (state.tab !== 'all') params.set('tab', state.tab);
+  if (state.tab === 'top') {
+    if (state.by !== 'copies') params.set('by', state.by);
+    if (state.q.trim()) params.set('q', state.q.trim());
+    if (state.page > 1) params.set('page', String(state.page));
+    return params;
+  }
   if (state.tag) params.set('tag', state.tag);
   if (state.tone) params.set('tone', state.tone);
   if (state.q.trim()) params.set('q', state.q.trim());
-  if (state.sort !== 'ccu' || state.dir !== 'desc') {
+  if (state.sort) {
     params.set('sort', state.sort);
     params.set('dir', state.dir);
   }
@@ -54,14 +71,6 @@ function renderSidebar() {
   sidebarFilters.hidden = false;
   sidebarFilters.innerHTML = `
     <div class="steam-filter-group">
-      <div class="field">
-        <label for="steamList">Bảng Steam (SteamDB)</label>
-        <select id="steamList">
-          <option value="top"${state.list === 'top' ? ' selected' : ''}>Tất cả Top Steam</option>
-          <option value="trending"${state.list === 'trending' ? ' selected' : ''}>Popular &amp; Trending</option>
-          <option value="indie"${state.list === 'indie' ? ' selected' : ''}>Indie Nổi bật</option>
-        </select>
-      </div>
       <div class="field">
         <label for="steamTag">Tag</label>
         <select id="steamTag">
@@ -85,8 +94,7 @@ function renderSidebar() {
 export function initSteam(load) {
   reload = load;
   sidebarFilters.addEventListener('change', e => {
-    if (e.target.id === 'steamList') state.list = e.target.value;
-    else if (e.target.id === 'steamTag') state.tag = e.target.value;
+    if (e.target.id === 'steamTag') state.tag = e.target.value;
     else if (e.target.id === 'steamTone') state.tone = e.target.value;
     else return;
     state.page = 1;
@@ -94,7 +102,6 @@ export function initSteam(load) {
   });
   sidebarFilters.addEventListener('click', e => {
     if (!e.target.closest('#steamReset')) return;
-    state.list = 'top';
     state.tag = '';
     state.tone = '';
     state.q = '';
@@ -108,6 +115,16 @@ export function initSteam(load) {
     reload();
   });
   bar.addEventListener('click', async e => {
+    const tab = e.target.closest('[data-steam-tab]');
+    const by = e.target.closest('[data-steam-by]');
+    if (tab || by) {
+      if (tab) Object.assign(state, { tab: tab.dataset.steamTab, sort: '', dir: 'desc' });
+      else state.by = by.dataset.steamBy;
+      state.page = 1;
+      body.innerHTML = '';
+      reload();
+      return;
+    }
     const btn = e.target.closest('#steamRefresh');
     if (!btn) return;
     btn.disabled = true;
@@ -118,7 +135,7 @@ export function initSteam(load) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ sources: ['steam'] }),
       });
-      toast('Đã cập nhật dữ liệu Steam (SteamDB)');
+      toast('Đã cập nhật dữ liệu Steam');
       reload();
     } catch (err) {
       toast(`Lỗi đồng bộ Steam: ${err.message}`);
@@ -131,7 +148,7 @@ export function initSteam(load) {
     if (sortBtn) {
       const k = sortBtn.dataset.steamSort;
       if (state.sort === k) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
-      else [state.sort, state.dir] = [k, 'desc'];
+      else [state.sort, state.dir] = [k, ['rank', 'title'].includes(k) ? 'asc' : 'desc'];
       state.page = 1;
       reload();
       return;
@@ -173,12 +190,23 @@ export async function loadSteam() {
   try {
     const query = new URLSearchParams(params);
     query.delete('kind');
-    const data = await api(`/api/steam?${query}`);
+    const top = state.tab === 'top';
+    if (top) query.delete('tab'); else query.set('tab', state.tab);
+    const data = await api(top ? `/api/steam/top?${query}` : `/api/steam?${query}`);
     if (reqId !== state.reqId) return;
-    state.tags = data.tags ?? [];
-    renderSidebar();
+    state.tabs = data.tabs ?? [];
+    state.estimates = data.estimates ?? state.estimates;
+    if (top) {
+      sidebarFilters.hidden = true;
+    } else {
+      state.tags = data.tags ?? [];
+      renderSidebar();
+    }
     renderBar(data);
-    body.innerHTML = data.rows.length ? tableHtml(data.rows) : '<p class="signal-empty">Không có game Steam nào khớp bộ lọc.</p>';
+    body.innerHTML = data.rows.length
+      ? (top ? topHtml(data) : tableHtml(data.rows, data))
+      : `<p class="signal-empty">${top ? 'Chưa có ước lượng số bản bán nào. Bấm Làm mới để tải Gamalytic, gamedata.live và Markan.' : 'Không có game Steam nào khớp bộ lọc (hoặc danh sách này chưa được đồng bộ: bấm Làm mới).'}</p>`;
+    for (const img of body.querySelectorAll('img.steam-capsule')) img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }); // newest apps have no image at the id-only path
     pager.innerHTML = data.rows.length ? pagerHtml({ total: data.total, page: data.page, pageSize: data.pageSize, count: data.rows.length }) : '';
   } catch (err) {
     if (reqId !== state.reqId) return;
@@ -190,8 +218,17 @@ export async function loadSteam() {
 
 function renderBar({ total }) {
   const hadFocus = bar.contains(document.activeElement);
-  const refreshBtn = isAdmin ? '<button type="button" class="btn btn-secondary" id="steamRefresh">Làm mới</button>' : '';
-  bar.innerHTML = `<h2 class="results-title">${total.toLocaleString('en-US')} game Steam · SteamDB</h2>
+  const top = state.tab === 'top';
+  const refreshBtn = isAdmin ? '<button type="button" class="btn btn-secondary" id="steamRefresh" title="Đồng bộ mọi nguồn Steam (vài phút; SteamSpy catalog đọc dần vài trang mỗi lần)">Làm mới</button>' : '';
+  const chip = (attr, id, label, n, on, title) => `<button type="button" class="chip" data-steam-${attr}="${esc(id)}" aria-pressed="${on}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}${n == null ? '' : `<span class="view-count">(${n.toLocaleString('en-US')})</span>`}</button>`;
+  const tabs = [...state.tabs.map(t => chip('tab', t.id, t.label, t.count, state.tab === t.id, t.note)),
+    chip('tab', 'top', 'Top ước lượng doanh thu / số bản', state.estimates.copies, top, 'Xếp theo ước lượng bán của bên thứ ba: Gamalytic, gamedata.live, Markan')].join('');
+  const by = top ? `<div class="chip-list signal-filters" role="group" aria-label="Xếp theo">${['copies', 'revenue'].map(k => chip('by', k, BY[k], state.estimates[k], state.by === k)).join('')}</div>` : '';
+  const note = state.tabs.find(t => t.id === state.tab)?.note;
+  bar.innerHTML = `<h2 class="results-title">${total.toLocaleString('en-US')} game Steam${top ? ` · xếp theo ${BY[state.by].toLowerCase()} (ước lượng)` : ''}</h2>
+    <div class="chip-list" role="group" aria-label="Danh sách Steam">${tabs}</div>
+    ${by}
+    ${note ? `<p class="hint">${esc(note)}</p>` : ''}
     ${refreshBtn}
     <input class="table-search" id="steamQuery" type="search" placeholder="Tìm game Steam hoặc studio..." aria-label="Tìm game Steam" autocomplete="off" value="${esc(state.q)}">`;
   if (hadFocus) {
@@ -201,43 +238,115 @@ function renderBar({ total }) {
   }
 }
 
+const isList = () => state.tab !== 'all' && state.tab !== 'top';
+// What the table is sorted by when the user has not picked a column: the list's own rank, or CCU for the whole catalog.
+const sortKey = () => state.sort || (isList() ? 'rank' : 'ccu');
+const sortDir = () => (state.sort ? state.dir : (isList() ? 'asc' : 'desc'));
+
 function sortTh(key, label, cls = '') {
-  const active = state.sort === key;
-  const ariaSort = active ? ` aria-sort="${state.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
-  return `<th scope="col"${cls ? ` class="${cls}"` : ''}${ariaSort}><button type="button" class="sort-btn" data-steam-sort="${key}">${esc(label)}${icon(active ? (state.dir === 'asc' ? 'up' : 'down') : 'sort')}</button></th>`;
+  const active = sortKey() === key;
+  const ariaSort = active ? ` aria-sort="${sortDir() === 'asc' ? 'ascending' : 'descending'}"` : '';
+  return `<th scope="col"${cls ? ` class="${cls}"` : ''}${ariaSort}><button type="button" class="sort-btn" data-steam-sort="${key}">${esc(label)}${icon(active ? (sortDir() === 'asc' ? 'up' : 'down') : 'sort')}</button></th>`;
 }
 
-function tableHtml(rows) {
-  return `<table class="data-table signal-table steam-table">
-    <thead><tr>
-      <th scope="col" class="col-game"><span>Game</span></th>
-      <th scope="col"><span>Tags</span></th>
-      ${sortTh('price', 'Giá', 'num')}
-      <th scope="col"><span>Đánh giá</span></th>
-      ${sortTh('ccu', 'CCU đỉnh', 'num')}
-      ${sortTh('revenue', 'Doanh thu ước tính', 'num')}
-      ${sortTh('owners', 'Lượt sở hữu', 'num')}
-      <th scope="col"><span>SteamDB</span></th>
-      <th scope="col"><span>Bản Mobile</span></th>
-    </tr></thead>
-    <tbody>${rows.map(g => `<tr data-href="#steam=${encodeURIComponent(g.id)}">
-      <td class="col-game"><div class="game">
+const priceCell = g => (g.price
+  ? (g.discount_pct > 0 && g.base_price > g.price ? `<span class="price-sale">$${g.price.toFixed(2)}</span> <span class="badge badge-discount">-${g.discount_pct}%</span>` : `$${g.price.toFixed(2)}`)
+  : 'Miễn phí');
+const srcName = (id, sources) => sources?.[id] ?? id;
+const gameCell = g => `<td class="col-game"><div class="game">
         <img class="steam-capsule" src="${esc(safeUrl(g.capsule))}" alt="" width="80" height="30" loading="lazy">
         <div class="game-text">
           <div class="game-head"><a class="game-title" href="#steam=${encodeURIComponent(g.id)}" title="${esc(g.title)}">${esc(g.title)}</a>${copyName(g.title)}</div>
           <div class="game-sub"><span class="dev">${esc(g.developer)}</span></div>
         </div>
-      </div></td>
+      </div></td>`;
+const reviewCell = g => `<td><span class="steam-review" data-tone="${esc(g.review_tone)}">${esc(g.review_summary)}</span><span class="steam-review-count">${full(g.review_count)} đánh giá</span></td>`;
+
+function tableHtml(rows, { sources }) {
+  const list = isList();
+  return `<table class="data-table signal-table steam-table">
+    <thead><tr>
+      ${list ? sortTh('rank', 'Hạng', 'num') : ''}
+      ${sortTh('title', 'Game', 'col-game')}
+      <th scope="col"><span>Tags</span></th>
+      ${sortTh('price', 'Giá', 'num')}
+      ${sortTh('reviews', 'Đánh giá', '')}
+      ${sortTh('ccu', 'CCU đỉnh', 'num')}
+      ${sortTh('owners', 'Lượt sở hữu', 'num')}
+      ${sortTh('copies', 'Số bản bán', 'num')}
+      ${sortTh('revenue', 'Doanh thu ước tính', 'num')}
+      ${sortTh('released', 'Phát hành', 'num')}
+      <th scope="col"><span>SteamDB</span></th>
+      <th scope="col"><span>Bản Mobile</span></th>
+    </tr></thead>
+    <tbody>${rows.map(g => `<tr data-href="#steam=${encodeURIComponent(g.id)}">
+      ${list ? `<td class="num">#${g.rank}</td>` : ''}
+      ${gameCell(g)}
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 4).join(' · ')) || NIL}</td>
-      <td class="num">${g.price ? `$${g.price.toFixed(2)}` : 'Miễn phí'}</td>
-      <td><span class="steam-review" data-tone="${esc(g.review_tone)}">${esc(g.review_summary)}</span><span class="steam-review-count">${full(g.review_count)} đánh giá</span></td>
-      <td class="num">${compact(g.ccu)}</td>
-      <td class="num" data-field="revenue">${money(g.revenue_est)}</td>
-      <td class="num" data-field="downloads">${compact(g.owners_est)}</td>
+      <td class="num">${priceCell(g)}</td>
+      ${reviewCell(g)}
+      <td class="num"${g.ccu_src ? ` title="Nguồn: ${esc(srcName(g.ccu_src, sources))}"` : ''}>${g.ccu ? compact(g.ccu) : NIL}</td>
+      <td class="num" data-field="downloads" title="Nguồn: SteamSpy (khoảng sở hữu, lấy điểm giữa) · ước lượng của bên thứ ba">${g.owners_est ? `<i class="metric-estimate">~${compact(g.owners_est)}</i>` : NIL}</td>
+      <td class="num" data-field="downloads"${g.copies_src ? ` title="Nguồn: ${esc(srcName(g.copies_src, sources))} · ước lượng của bên thứ ba, chỉ để tham khảo"` : ''}>${g.copies_est ? `<i class="metric-estimate">~${compact(g.copies_est)}</i><small class="metric-src">${esc(srcName(g.copies_src, sources))}</small>` : NIL}</td>
+      <td class="num" data-field="revenue" title="Rất thô: lượt sở hữu × giá × 0.65 (game miễn phí: CCU × 450). Xem Top ước lượng để có số của bên phân tích.">${g.revenue_est ? `<i class="metric-estimate">~${money(g.revenue_est)}</i>` : NIL}</td>
+      <td class="num">${g.released ? esc(g.released) : NIL}</td>
       <td><a class="ext-pill" href="https://steamdb.info/app/${encodeURIComponent(g.id)}/charts/" target="_blank" rel="noopener noreferrer" title="Xem biểu đồ CCU & giá trên SteamDB">SteamDB${icon('external')}</a></td>
       <td class="steam-mobiles">${(g.mobiles ?? []).length ? g.mobiles.map(m => `<a class="steam-mobile" href="#app=${m.store}:${encodeURIComponent(m.id)}" title="${esc(m.title)} (${STORE_NAME[m.store]})"><img src="${STORE_LOGO[m.store]}" alt="${STORE_NAME[m.store]}" width="16" height="16"></a>`).join('') : NIL}</td>
     </tr>`).join('')}</tbody>
-  </table>`;
+  </table>
+  <p class="hint panel-note">Số bản bán, lượt sở hữu và doanh thu là ước lượng của bên thứ ba (nguồn ghi dưới số hoặc trong tooltip), không phải số Steam công bố.</p>`;
+}
+
+// One estimate cell of the top view: '~367.9M' (a point estimate) or '~1M–9M' (a range), with the source's day in the tooltip.
+function estCell(e, key, sources) {
+  const v = key === 'copies' ? e?.copies : (key === 'revenue' ? e?.revenue : e?.revenue_net);
+  if (v == null) return `<td class="num">${NIL}</td>`;
+  const text = Array.isArray(v) ? `${compact(v[0])}–${compact(v[1])}` : compact(v);
+  const money_ = key !== 'copies';
+  return `<td class="num" title="Nguồn: ${esc(srcName(e.source, sources))} · ${esc(e.day ?? '')} · ước lượng của bên thứ ba${key === 'revenue_net' ? ' (doanh thu ròng)' : money_ ? ' (doanh thu gộp)' : ''}"><i class="metric-estimate">~${money_ ? '$' : ''}${text}</i></td>`;
+}
+
+function topHtml({ rows, sources, page, pageSize }) {
+  const revenue = state.by === 'revenue';
+  const cols = revenue ? [['gamedata', 'revenue', 'gamedata.live (gộp)'], ['markan', 'revenue_net', 'Markan (ròng)']] : [['gamalytic', 'copies', 'Gamalytic'], ['gamedata', 'copies', 'gamedata.live'], ['markan', 'copies', 'Markan']];
+  return `<table class="data-table signal-table steam-table">
+    <thead><tr>
+      <th scope="col" class="num"><span>#</span></th>
+      <th scope="col" class="col-game"><span>Game</span></th>
+      <th scope="col" class="num"><span>Giá</span></th>
+      <th scope="col" class="num"><span>CCU đỉnh</span></th>
+      <th scope="col" class="num"><span>${revenue ? 'Doanh thu (xếp hạng)' : 'Số bản (xếp hạng)'}</span></th>
+      ${cols.map(([, , label]) => `<th scope="col" class="num"><span>${esc(label)}</span></th>`).join('')}
+      <th scope="col"><span>Trang nguồn</span></th>
+    </tr></thead>
+    <tbody>${rows.map((g, i) => `<tr data-href="#steam=${encodeURIComponent(g.id)}">
+      <td class="num">${(page - 1) * pageSize + i + 1}</td>
+      ${gameCell(g)}
+      <td class="num">${g.price ? `$${g.price.toFixed(2)}` : 'Miễn phí'}</td>
+      <td class="num">${g.ccu ? compact(g.ccu) : NIL}</td>
+      <td class="num" title="Nguồn: ${esc(srcName(g.value_src, sources))} · ước lượng của bên thứ ba, chỉ để tham khảo"><i class="metric-estimate">~${revenue ? '$' : ''}${compact(g.value)}</i><small class="metric-src">${esc(srcName(g.value_src, sources))}</small></td>
+      ${cols.map(([src, key]) => estCell(g.estimates.find(e => e.source === src), key, sources)).join('')}
+      <td>${Object.entries(TOP_SOURCES).filter(([s]) => g.estimates.some(e => e.source === s)).map(([s, name]) => `<a class="ext-pill" href="${esc(safeUrl(topLink(s, g.id)))}" target="_blank" rel="noopener noreferrer">${esc(name)}${icon('external')}</a>`).join(' ') || NIL}</td>
+    </tr>`).join('')}</tbody>
+  </table>
+  <p class="hint panel-note">${REF_NOTE} Hạng theo nguồn có số tốt nhất: ${revenue ? 'gamedata.live > Markan' : 'Gamalytic > Markan > gamedata.live'}; các cột bên cạnh là số của từng nguồn để so sánh. Doanh thu gộp (gamedata.live) và ròng (Markan) không cùng một thước đo.</p>`;
+}
+const topLink = (src, id) => ({ gamalytic: `https://gamalytic.com/game/${id}`, markan: `https://markan.games/games/${id}/` })[src];
+
+// Links to the app's page on each source that has one (the stored link when the source's page cannot be derived from the appid).
+function sourceLinks(ref) {
+  const links = ref?.extra?.links ?? {};
+  return ['steamspy', 'gamalytic', 'markan', 'gamedata', 'steam-charts'].filter(s => links[s] && safeUrl(links[s]))
+    .map(s => `<a href="${esc(safeUrl(links[s]))}" target="_blank" rel="noopener noreferrer">${esc(ref.sources?.[s] ?? s)}${icon('external')}</a>`).join('');
+}
+
+// 'So sánh nguồn': every metric of every source for one app (GET /api/steam/ref/:id), '' when no source has numbers for it.
+function refSection(ref) {
+  if (!ref?.history?.length) return '';
+  return compareSection(ref, {
+    label: m => ref.labels?.[m] ?? m, sourceLabel: s => ref.sources?.[s] ?? s, title: 'So sánh nguồn',
+    order: m => (/^ccu|^rank_/.test(m) ? 0 : /^(copies|revenue|owners)/.test(m) ? 1 : 2), note: REF_NOTE,
+  });
 }
 
 function route() {
@@ -250,12 +359,13 @@ async function open(id) {
   state.current = id;
   dialog.classList.remove('is-wide');
   if (!dialog.open) dialog.showModal();
-  $('#drawerLabel').textContent = 'Chi tiết game Steam · SteamDB';
+  $('#drawerLabel').textContent = 'Chi tiết game Steam';
   $('#drawerBack').hidden = true;
   drawerBody.innerHTML = '<div class="detail-skeleton"><span class="skeleton" style="width:45%"></span><span class="skeleton" style="width:80%"></span></div>';
   drawerBody.scrollTop = 0;
   try {
-    const g = await api(`/api/steam/${encodeURIComponent(id)}`);
+    // The compare section is an extra: the detail still shows when it cannot be read.
+    const [g, ref] = await Promise.all([api(`/api/steam/${encodeURIComponent(id)}`), api(`/api/steam/ref/${encodeURIComponent(id)}`).catch(() => null)]);
     if (state.current !== id) return;
     state.currentApp = { title: g.title, detail: { screenshots: g.screenshots ?? [] } };
     const deltaHtml = d => (d == null || d === 0 ? '' : ` <span class="${d > 0 ? 'delta-up' : 'delta-down'}">(${d > 0 ? '+' : ''}${d})</span>`);
@@ -279,6 +389,7 @@ async function open(id) {
             <a href="https://store.steampowered.com/app/${encodeURIComponent(g.id)}" target="_blank" rel="noopener noreferrer">Steam Store${icon('external')}</a>
             <a href="https://steamdb.info/app/${encodeURIComponent(g.id)}/charts/" target="_blank" rel="noopener noreferrer">SteamDB Charts${icon('external')}</a>
             <a href="https://steamdb.info/app/${encodeURIComponent(g.id)}/info/" target="_blank" rel="noopener noreferrer">SteamDB Info${icon('external')}</a>
+            ${sourceLinks(ref)}
             ${(g.mobiles ?? []).map(m => `<a href="#app=${m.store}:${encodeURIComponent(m.id)}">Bản ${STORE_NAME[m.store]}: ${esc(m.title)}</a>`).join('')}
           </div>
         </div>
@@ -293,6 +404,7 @@ async function open(id) {
       </div>
       <div id="steamMedia">${mediaSection(state.currentApp)}</div>
       ${ranks}
+      ${refSection(ref)}
       ${g.description ? `<details class="panel section" open><summary>Mô tả</summary><p class="desc">${esc(g.description)}</p></details>` : ''}`;
     $('#drawerTitle')?.focus();
   } catch (err) {
