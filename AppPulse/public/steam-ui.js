@@ -271,7 +271,7 @@ function tableHtml(rows, { sources }) {
       <th scope="col"><span>Tags</span></th>
       ${sortTh('price', 'Giá', 'num')}
       ${sortTh('reviews', 'Đánh giá', '')}
-      ${sortTh('ccu', 'CCU đỉnh', 'num')}
+      ${sortTh('ccu', 'CCU', 'num')}
       ${sortTh('owners', 'Lượt sở hữu', 'num')}
       ${sortTh('copies', 'Số bản bán', 'num')}
       ${sortTh('revenue', 'Doanh thu ước tính', 'num')}
@@ -314,7 +314,7 @@ function topHtml({ rows, sources, page, pageSize }) {
       <th scope="col" class="num"><span>#</span></th>
       <th scope="col" class="col-game"><span>Game</span></th>
       <th scope="col" class="num"><span>Giá</span></th>
-      <th scope="col" class="num"><span>CCU đỉnh</span></th>
+      <th scope="col" class="num"><span>CCU</span></th>
       <th scope="col" class="num"><span>${revenue ? 'Doanh thu (xếp hạng)' : 'Số bản (xếp hạng)'}</span></th>
       ${cols.map(([, , label]) => `<th scope="col" class="num"><span>${esc(label)}</span></th>`).join('')}
       <th scope="col"><span>Trang nguồn</span></th>
@@ -395,7 +395,7 @@ async function open(id) {
         </div>
       </div>
       <div class="kpis">
-        <div class="kpi"><div class="kpi-label">CCU đỉnh</div><div class="kpi-value">${full(g.ccu)}</div></div>
+        <div class="kpi"><div class="kpi-label">CCU (live hoặc đỉnh gần nhất)</div><div class="kpi-value">${full(g.ccu)}</div></div>
         <div class="kpi" data-field="revenue"><div class="kpi-label">Doanh thu ước tính</div><div class="kpi-value">${money(g.revenue_est)}</div></div>
         <div class="kpi" data-field="downloads"><div class="kpi-label">Lượt sở hữu</div><div class="kpi-value">${compact(g.owners_est)}</div></div>
         <div class="kpi"><div class="kpi-label">Đánh giá Steam</div><div class="kpi-value"><span class="steam-review" data-tone="${esc(g.review_tone)}">${esc(g.review_summary)}</span></div><div class="kpi-note">${full(g.review_count)} đánh giá</div></div>

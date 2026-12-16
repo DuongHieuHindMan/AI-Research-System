@@ -15,7 +15,7 @@ const ADDED = {
 };
 // When several sources report a figure that fills one column, the earlier source in the list wins (any source fills an empty one).
 const PRIORITY = {
-  ccu: ['steam-charts', 'steamspy', 'steamspy-all'],
+  ccu: ['steam-ccu', 'steam-charts', 'steamspy', 'steamspy-all'],
   copies: ['gamalytic', 'markan', 'gamedata'],
   revenue: ['gamedata', 'markan'],
 };
@@ -29,7 +29,7 @@ const steam = {
   api: 'steam',
   ui: { script: './steam-ui.js', init: 'initSteam' },
   // Which source the compare table lists first when several report the same metric on one day.
-  sourcePriority: ['steam-charts', 'steam-store', 'steamspy', 'steamspy-all', 'steam-details', 'gamalytic', 'gamedata', 'markan'],
+  sourcePriority: ['steam-ccu', 'steam-charts', 'steam-store', 'steamspy', 'steamspy-all', 'steam-details', 'gamalytic', 'gamedata', 'markan'],
   // Names of the metrics (band metrics are named by their base: <base>_min / <base>_max).
   metricLabels: {
     ccu_live: 'Người chơi đang online (live)', ccu_peak: 'CCU đỉnh trong ngày', rank_most_played: 'Hạng Most Played (CCU đỉnh)', rank_ccu_live: 'Hạng người chơi online (live)',
@@ -88,7 +88,7 @@ const steam = {
   },
 
   sync: {
-    label: 'Đồng bộ Steam (Steam Charts · Steam Store · SteamSpy · Gamalytic · gamedata.live · Markan)',
+    label: 'Đồng bộ Steam (Steam Charts · Steam CCU · Steam Store · SteamSpy · Gamalytic · gamedata.live · Markan)',
     // Upsert only (a failed source leaves the stored rows alone, as the old sync never deleted either); a list is replaced whole
     // by a source that answered it; reference sources (not `bulk`) also fill the shared games table for the compare links.
     save(results, ctx) {

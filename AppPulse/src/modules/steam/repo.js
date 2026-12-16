@@ -81,7 +81,7 @@ export async function getSteamGame(id) {
 export const TABS = [
   { id: 'all', label: 'Tất cả (catalog)', list: null },
   { id: 'charts-played', label: 'Most Played', list: 'charts-played', note: 'Steam Charts (Valve) · top 100 theo CCU đỉnh trong ngày' },
-  { id: 'charts-ccu', label: 'CCU live', list: 'charts-ccu', note: 'Steam Charts (Valve) · top 100 theo người chơi đang online' },
+  { id: 'charts-ccu', label: 'CCU live', list: 'charts-ccu', note: 'Steam CCU (Valve) · mọi app có người chơi đang online, xếp theo CCU live (đo hot mỗi lần sync, phần còn lại theo vòng)' },
   { id: 'sellers', label: 'Top Sellers', list: 'sellers', note: 'Steam Store · bán chạy theo doanh thu (Mỹ)' },
   { id: 'trending', label: 'New & Trending', list: 'trending', note: 'Steam Store · mới & thịnh hành (Mỹ)' },
   { id: 'spy-2weeks', label: 'SteamSpy 2 tuần', list: 'spy-2weeks', note: 'SteamSpy · top 100 người chơi 2 tuần qua' },

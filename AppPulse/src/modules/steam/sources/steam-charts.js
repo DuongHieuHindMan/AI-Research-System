@@ -1,6 +1,6 @@
 // Steam Charts (Valve's own API, no key, no robots.txt entry): two lists of 100 appids, exact numbers.
 //   GetMostPlayedGames          top 100 by the day's peak players (peak_in_game, rank, last week's rank)
-//   GetGamesByConcurrentPlayers top 100 by players online right now (concurrent_in_game)
+//   GetGamesByConcurrentPlayers top 100 by players online right now (concurrent_in_game); the full live ranking is steam-ccu's
 // The API lists appids only; names, developers and release dates come from the store API (browse.js), 1-2 requests.
 // Both lists are what the API serves: there is no further page to read.
 import { fetchBrowse, fetchTagNames } from '../browse.js';
@@ -28,13 +28,13 @@ export function parse(mostPlayed, concurrent, names = new Map()) {
     const id = String(r.appid), it = item(id);
     it.ranks.push({ country: 'us', chart: 'Concurrent Players (Live)', rank: r.rank, delta: null });
     it.ccu = Math.max(it.ccu ?? 0, r.peak_in_game || 0, r.concurrent_in_game || 0);
-    metrics.push({ game_id: id, metric: 'rank_ccu_live', value: r.rank, kind: 'rank' }, { game_id: id, metric: 'ccu_live', value: r.concurrent_in_game, kind: 'exact' });
+    metrics.push({ game_id: id, metric: 'ccu_live', value: r.concurrent_in_game, kind: 'exact' });
     if (!played.some(p => String(p.appid) === id)) metrics.push({ game_id: id, metric: 'ccu_peak', value: r.peak_in_game, kind: 'exact' });
   }
   const items = [...by.values()].map(it => ({ ...it, ...names.get(it.id) })).filter(it => it.title);
   const known = new Set(items.map(i => i.id));
   const ids = rs => rs.map(r => String(r.appid)).filter(id => known.has(id));
-  return { items, metrics: metrics.filter(m => known.has(m.game_id)), lists: { 'charts-played': ids(played), 'charts-ccu': ids(live) } };
+  return { items, metrics: metrics.filter(m => known.has(m.game_id)), lists: { 'charts-played': ids(played), /* 'charts-ccu' + rank_ccu_live belong to steam-ccu (all apps, not the top 100) */ } };
 }
 
 export default {
