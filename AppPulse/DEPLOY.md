@@ -1,4 +1,4 @@
-# Hướng dẫn Deploy AppPulse lên Server riêng + Cloudflare
+# Hướng dẫn Deploy Gplay Research lên Server riêng + Cloudflare
 
 ## Yêu cầu trên Server
 - **Node.js >= 22.5** (khuyên dùng Node 22 LTS hoặc 24/26 — đã tích hợp sẵn `node:sqlite`, không cần `npm install`).
@@ -15,7 +15,7 @@
 ---
 
 ## Bước 2: Copy mã nguồn lên Server & cấu hình `.env`
-Copy toàn bộ thư mục `AppPulse` lên server (ví dụ `/opt/apppulse`), sau đó tạo/sửa file `.env`:
+Copy toàn bộ thư mục `AppPulse` (mã nguồn của Gplay Research) lên server (ví dụ `/opt/apppulse`), sau đó tạo/sửa file `.env`:
 
 ```env
 PORT=3080
@@ -32,14 +32,14 @@ GOOGLE_CLIENT_ID=xxxx-xxxx.apps.googleusercontent.com
 
 ---
 
-## Bước 3: Chạy AppPulse chạy nền 24/7 trên Server
+## Bước 3: Chạy Gplay Research chạy nền 24/7 trên Server
 
 ### Cách A: Linux systemd (khuyên dùng cho VPS Ubuntu/Debian)
 Tạo file `/etc/systemd/system/apppulse.service`:
 
 ```ini
 [Unit]
-Description=AppPulse Market Intelligence
+Description=Gplay Research Market Intelligence
 After=network.target
 
 [Service]

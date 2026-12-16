@@ -477,10 +477,10 @@ async function loadSpyChart(entry, key, base) {
   if (current !== key) return;
   const hasMonths = Array.isArray(data?.months) && data.months.length > 0;
   const hasDaily = Array.isArray(data?.daily) && data.daily.length > 0;
-  const hasDailyMetric = (entry.app.downloads_daily ?? entry.spy?.downloads_daily ?? 0) > 0;
-  const needGpDaily = entry.app.store === 'gp' && hasDailyMetric && !hasDaily;
 
-  if (data && data.available !== false && isAdmin && (!hasMonths || needGpDaily)) {
+  // The server decides whether anything is bought: a chart missing, or last fetched over a week ago, is fetched again
+  // (credits); a fresh one is simply read back from the database and costs nothing.
+  if (data && data.available !== false && isAdmin) {
     if (hasMonths || hasDaily) {
       renderSpyMonthly(entry, data);
     } else {

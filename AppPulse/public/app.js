@@ -1,7 +1,7 @@
 import { $, api, compact, copyName, countryLabel, dateCell, daysSince, domainLink, esc, flagUrl, icon, iconUrl, initSlidingIndicators, isOwner, metric, money, NIL, onPageChange, pagerHtml, rerender, retryImage, STORE_LOGO, STORE_NAME, syncSlidingIndicators, toast, yesNo } from './ui.js';
 import { initDrawer } from './drawer.js';
 import { t } from './i18n.js';
-import { trendCell, trendHead } from './trend.js';
+import { rememberChart, trendCell, trendHead } from './trend.js';
 import { initMultiSelect } from './multi-select.js';
 import { initGameGenrePicker } from './game-genre-picker.js';
 import { formatAmount, initRangeFilter } from './range-filter.js';
@@ -916,6 +916,7 @@ function skeletonRows() {
 
 function fillMonthly({ store, id }, monthly) {
   if (!monthly) return;
+  rememberChart(store, id, monthly);
   shownLists.clear();
   const apply = l => {
     if (l.store !== store || l.id !== id) return false;

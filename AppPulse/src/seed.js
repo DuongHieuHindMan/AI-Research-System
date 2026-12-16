@@ -762,7 +762,7 @@ export function seedDatabase(force = false) {
   db.prepare(`
     INSERT OR REPLACE INTO users (email, name, picture, allowed, admin, owner, invited, first_login, last_login, share_token)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('owner@apppulse.local', 'AppPulse Owner', '/icon/local/owner-avatar.svg', 1, 1, 1, 0, nowIso, nowIso, 'demo-share-token-01');
+  `).run('owner@apppulse.local', 'Gplay Research Owner', '/icon/local/owner-avatar.svg', 1, 1, 1, 0, nowIso, nowIso, 'demo-share-token-01');
   db.prepare(`
     INSERT OR REPLACE INTO users (email, name, picture, allowed, admin, owner, invited, first_login, last_login, share_token)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -828,11 +828,11 @@ export function seedDatabase(force = false) {
   db.prepare(`
     INSERT OR REPLACE INTO telegram_chats (id, name, username, admin, owner, pending, last_seen)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run('100001', 'AppPulse Owner', 'apppulse_owner', 1, 1, 0, nowIso);
+  `).run('100001', 'Gplay Research Owner', 'apppulse_owner', 1, 1, 0, nowIso);
   db.prepare(`
     INSERT INTO telegram_log (at, username, name, query, result)
     VALUES (?, ?, ?, ?, ?)
-  `).run(nowIso, 'apppulse_owner', 'AppPulse Owner', 'Kingshot', 'Kingshot · $69M/mo · 4M dl/mo');
+  `).run(nowIso, 'apppulse_owner', 'Gplay Research Owner', 'Kingshot', 'Kingshot · $69M/mo · 4M dl/mo');
 
   return true;
 }

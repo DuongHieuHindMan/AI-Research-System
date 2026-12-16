@@ -1,9 +1,9 @@
 {
-  "name": "apppulse",
+  "name": "gplay-research",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "AppPulse - Mobile, Mini-Game & Steam Market Intelligence Dashboard",
+  "description": "Gplay Research - Mobile, Mini-Game & Steam Market Intelligence Dashboard",
   "scripts": {
     "start": "node server.js",
     "sync": "node src/sync.js --run --clear-mock",

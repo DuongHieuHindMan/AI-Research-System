@@ -1123,8 +1123,9 @@ export async function runRealSync({
       t0 = Date.now();
       syncState.step = 12;
       syncState.phase = 'Lấy biểu đồ 12 tháng (AppstoreSpy)';
+      // Off unless sync settings carry `charts: true`: charts cost credits per game and are fetched when a game is opened.
       const mRes = await syncTopMonthlyCharts({
-        limit: 40,
+        limit: settings.charts === true ? 40 : 0,
         dailyLimit: 25,
         onProgress: (done, total) => { syncState.done = done; syncState.total = total; },
       });
@@ -1170,16 +1171,21 @@ export async function syncTopMonthlyCharts({
   concurrency = 2,
   source = 'sync:monthly',
   onProgress = null,
+  staleBefore = null, // ISO time: refresh only charts fetched before it (the monthly schedule), instead of fetching missing ones
 } = {}) {
   const ok = { gp: 0, ios: 0 };
   const asked = { gp: 0, ios: 0 };
   let errors = 0;
   if (!hasSpyApiKey()) return { ok, asked, errors };
 
-  // Prioritize top revenue / signal listings without monthly_json, plus their paired siblings so dual rows render completely.
+  const chartCond = staleBefore
+    ? `monthly_json IS NOT NULL AND json_extract(monthly_json, '$.fetchedAt') < '${new Date(staleBefore).toISOString()}'`
+    : 'monthly_json IS NULL';
+
+  // Prioritize top revenue / signal listings, plus their paired siblings so dual rows render completely.
   const candidates = db.prepare(`
     SELECT store, id, downloads_daily FROM apps
-    WHERE monthly_json IS NULL
+    WHERE ${chartCond}
       AND (revenue_month > 0 OR downloads_month >= 50000)
     ORDER BY (signal_kind IS NOT NULL) DESC, revenue_month DESC, downloads_month DESC
     LIMIT ?
@@ -1194,7 +1200,7 @@ export async function syncTopMonthlyCharts({
     const iosIds = pairs.map(p => p.ios_id).filter(id => !byKey.has(`ios:${id}`));
     if (iosIds.length) {
       const iph = iosIds.map(() => '?').join(',');
-      for (const r of db.prepare(`SELECT store, id, downloads_daily FROM apps WHERE store = 'ios' AND id IN (${iph}) AND monthly_json IS NULL`).all(...iosIds)) {
+      for (const r of db.prepare(`SELECT store, id, downloads_daily FROM apps WHERE store = 'ios' AND id IN (${iph}) AND ${chartCond}`).all(...iosIds)) {
         byKey.set(`${r.store}:${r.id}`, r);
       }
     }
@@ -1232,7 +1238,7 @@ export async function syncTopMonthlyCharts({
 // ---------- Daily installs: refreshed once a day, never on a page view ----------
 
 const DAILY_COST = 3; // AppstoreSpy charges 3 credits per Google Play installs_daily call
-const DAILY_REFRESH_DEFAULTS = { enabled: true, limit: 40, minReserve: 1000, hour: 6, lastRun: null };
+const DAILY_REFRESH_DEFAULTS = { enabled: false, limit: 40, minReserve: 1000, hour: 6, lastRun: null };
 export const getDailyRefreshConfig = () => ({ ...DAILY_REFRESH_DEFAULTS, ...getSetting('daily_refresh', {}) });
 
 /**
@@ -1298,6 +1304,95 @@ export async function runDailyRefreshIfDue() {
     return null;
   } finally {
     dailyRefreshing = false;
+  }
+}
+
+// ---------- Scheduled syncs: free sources daily, AppstoreSpy every 3 days, 12-month charts monthly ----------
+// Free sources (WeChat/Douyin, Steam, web, console, trends) cost nothing. The AppstoreSpy run (~140 credits
+// a country) includes them too. The monthly job only refreshes charts older than a month, at most `monthlyLimit` apps.
+// Nothing that costs credits runs while the balance is at or below `minReserve`.
+
+const SCHEDULE_DEFAULTS = {
+  enabled: true,
+  hour: 6,
+  spyEveryDays: 3,
+  monthlyEveryDays: 30,
+  monthlyLimit: 100,
+  minReserve: 1000,
+  countries: ['us'],
+  lastFree: null,
+  lastSpy: null,
+  lastMonthly: null,
+};
+
+// The last AppstoreSpy run counts as the start of the weekly cycle, so turning the schedule on spends nothing at once.
+function lastSpyRunDay() {
+  for (const r of db.prepare('SELECT started_at, options_json FROM sync_runs ORDER BY id DESC LIMIT 50').all()) {
+    if (parseJson(r.options_json, {})?.source === 'spy') return new Date(r.started_at).toLocaleDateString('en-CA');
+  }
+  return null;
+}
+
+// First read stores the starting points (last AppstoreSpy run, today for the charts) so the cycles count from them.
+export function getScheduleConfig() {
+  let saved = getSetting('schedule', null);
+  if (!saved) {
+    saved = { lastSpy: lastSpyRunDay(), lastMonthly: new Date().toLocaleDateString('en-CA') };
+    setSetting('schedule', saved);
+  }
+  return { ...SCHEDULE_DEFAULTS, ...saved };
+}
+
+let scheduling = false;
+
+/** Called every 30 minutes by the server: runs whatever is due, one job after another. Each day is marked before its run so a crash cannot loop. */
+export async function runScheduledSyncsIfDue() {
+  const cfg = getScheduleConfig();
+  const today = new Date().toLocaleDateString('en-CA');
+  if (!cfg.enabled || scheduling || syncState.running || new Date().getHours() < cfg.hour) return null;
+
+  const daysAgo = day => (day ? Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000) : Infinity);
+  const spyDue = hasSpyApiKey() && daysAgo(cfg.lastSpy) >= cfg.spyEveryDays;
+  const monthlyDue = hasSpyApiKey() && daysAgo(cfg.lastMonthly) >= cfg.monthlyEveryDays;
+  const freeDue = cfg.lastFree !== today;
+  if (!spyDue && !monthlyDue && !freeDue) return null;
+
+  scheduling = true;
+  const save = patch => setSetting('schedule', { ...getScheduleConfig(), ...patch });
+  const out = { at: new Date().toISOString() };
+  try {
+    out.credits = spyDue || monthlyDue
+      ? (await fetchSpyCredits({ fresh: true }).catch(() => ({ remaining: null }))).remaining
+      : null;
+    const creditsOk = out.credits == null || out.credits > cfg.minReserve;
+    if ((spyDue || monthlyDue) && !creditsOk) out.skipped = `credits ${out.credits} <= reserve ${cfg.minReserve}`;
+
+    if (spyDue && creditsOk) {
+      save({ lastSpy: today, lastFree: today });
+      const st = await runRealSync({ countries: cfg.countries, stores: ['gp', 'ios'], limitPerChart: 35, source: 'spy' });
+      out.spy = { errors: st.errors, error: st.error };
+    } else if (freeDue) {
+      save({ lastFree: today });
+      const st = await runFreeSourcesSync();
+      out.free = { errors: st.errors, error: st.error };
+    }
+
+    if (monthlyDue && creditsOk) {
+      save({ lastMonthly: today });
+      const staleBefore = new Date(Date.now() - cfg.monthlyEveryDays * 86_400_000).toISOString();
+      const res = await syncTopMonthlyCharts({ limit: cfg.monthlyLimit, dailyLimit: 0, staleBefore });
+      out.monthly = { ok: res.ok, asked: res.asked, errors: res.errors };
+    }
+
+    save({ last: out });
+    console.log('Scheduled sync:', JSON.stringify(out));
+    return out;
+  } catch (err) {
+    console.error('Scheduled sync failed:', err.message);
+    save({ last: { ...out, error: err.message } });
+    return null;
+  } finally {
+    scheduling = false;
   }
 }
 

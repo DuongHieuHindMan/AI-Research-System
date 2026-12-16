@@ -126,7 +126,7 @@ export const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 2
 
 export const domainLink = (store, id, cls = 'domain-link') =>
 
-  `<button type="button" class="icon-btn ${cls}" data-copy="${esc(location.origin)}/#app=${store}:${encodeURIComponent(id)}" title="Copy link AppPulse" aria-label="Copy link AppPulse">${icon('link')}</button>`;
+  `<button type="button" class="icon-btn ${cls}" data-copy="${esc(location.origin)}/#app=${store}:${encodeURIComponent(id)}" title="Copy link Gplay Research" aria-label="Copy link Gplay Research">${icon('link')}</button>`;
 
 
 

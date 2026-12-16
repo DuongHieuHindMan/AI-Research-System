@@ -4,7 +4,7 @@
 import { db, getSetting, parseJson, setSetting } from '../db.js';
 
 const BASE_URL = 'https://api.appstorespy.com/v1';
-const UA = 'AppPulse/1.0 (+local)';
+const UA = 'GplayResearch/1.0 (+local)';
 
 let cachedCredits = { fetchedAt: 0, remaining: null };
 
@@ -252,7 +252,7 @@ function normalizeCategory(store, rawCat, rawType) {
 }
 
 /**
- * Normalizes a PlayApp / IosApp / NewPlayApp / NewIosApp row into AppPulse's `spy` payload + store metadata.
+ * Normalizes a PlayApp / IosApp / NewPlayApp / NewIosApp row into Gplay Research's `spy` payload + store metadata.
  */
 export function normalizeSpyApp(store, raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -634,6 +634,8 @@ export async function fetchSpyDaily(id, {
 }
 
 const inFlightCharts = new Map();
+// A chart seen again within a week is read from the database; older than that, it is bought again.
+const CHART_MAX_AGE_MS = 7 * 86_400_000;
 
 /**
  * Fetches missing 12-month history (and Google Play daily installs when requested)
@@ -659,12 +661,18 @@ export function fetchAndSaveSpyChart(store, id, {
       throw err;
     }
     const prev = parseJson(row.monthly_json, null) ?? {};
-    const hasMonths = Array.isArray(prev.months) && prev.months.length > 0;
+    // A months list that came back empty still counts as fetched (the source has no figure), so it is not asked for again until it is stale.
+    const hasMonths = Array.isArray(prev.months);
     const hasDaily = Array.isArray(prev.daily) ? prev.daily.length > 0 : Boolean(prev.daily?.ipd?.length);
+    // Each part is as old as its own last fetch; `fetchedAt` is the months' (it dates their axis), `dailyFetchedAt` the daily's.
+    const age = at => (Date.parse(at ?? '') ? Date.now() - Date.parse(at) : Infinity);
+    const monthsStale = age(prev.fetchedAt) > CHART_MAX_AGE_MS;
+    const dailyStale = age(prev.dailyFetchedAt ?? prev.fetchedAt) > CHART_MAX_AGE_MS;
 
-    const needMonths = force || !hasMonths;
+    // Credits are spent only when the part is missing or more than a week old; a fresh chart is read back as it is.
+    const needMonths = force || !hasMonths || monthsStale;
     // `refreshDaily` re-fetches only the daily installs (3 credits), never the 12 months (1 credit); the daily job alone sets it.
-    const needDaily = store === 'gp' && includeDaily && (force || refreshDaily || !hasDaily);
+    const needDaily = store === 'gp' && includeDaily && (force || refreshDaily || !hasDaily || dailyStale);
     if (!needMonths && !needDaily) return prev;
 
     const [mRes, dRes] = await Promise.allSettled([
@@ -682,7 +690,7 @@ export function fetchAndSaveSpyChart(store, id, {
 
     const next = {
       ...prev,
-      fetchedAt: monthsData?.fetchedAt ?? dailyData?.fetchedAt ?? prev.fetchedAt ?? new Date().toISOString(),
+      fetchedAt: monthsData?.fetchedAt ?? prev.fetchedAt ?? dailyData?.fetchedAt ?? new Date().toISOString(),
       ...(monthsData ? { months: monthsData.months } : {}),
       ...(dailyData ? { daily: dailyData.daily, dailyFetchedAt: dailyData.fetchedAt } : {}),
     };

@@ -40,7 +40,7 @@ import {
   verifyGoogleCredential,
 } from './src/auth.js';
 import { seedDatabase } from './src/seed.js';
-import { getDailyRefreshConfig, rebuildPairsSignalsWavesAndLinks, runDailyRefreshIfDue, runFreeSourcesSync, runRealSync, syncState } from './src/sync.js';
+import { getDailyRefreshConfig, getScheduleConfig, rebuildPairsSignalsWavesAndLinks, runDailyRefreshIfDue, runFreeSourcesSync, runRealSync, runScheduledSyncsIfDue, syncState } from './src/sync.js';
 import { lookupAppStoreBatch, lookupAppStoreDeveloper, searchAppStore } from './src/sources/appstore.js';
 import { fetchGooglePlayDetail, searchGooglePlay } from './src/sources/googleplay.js';
 import { fetchAppAdsTxt, fetchAppMagicInfo, fetchAppleAds, fetchSensorTowerBatch } from './src/sources/estimates.js';
@@ -364,7 +364,7 @@ async function handleApi(req, res, urlObj, auth) {
     try {
       let profile;
       if (!getGoogleClientId() && credential === 'local-demo-token' && auth.local) {
-        profile = { email: 'owner@apppulse.local', name: 'AppPulse Owner', picture: '/icon/local/owner-avatar.svg' };
+        profile = { email: 'owner@apppulse.local', name: 'Gplay Research Owner', picture: '/icon/local/owner-avatar.svg' };
       } else {
         profile = await verifyGoogleCredential(credential);
       }
@@ -622,13 +622,12 @@ async function handleApi(req, res, urlObj, auth) {
             if (store !== 'gp') return sendJson(res, { error: 'Lượt tải ngày chỉ hỗ trợ Google Play' }, 400);
             const prev = app.monthly ?? {};
             const resDaily = await fetchSpyDaily(id, { source: 'detail', admin: userEmail });
-            next = { ...prev, fetchedAt: resDaily.fetchedAt, daily: resDaily.daily, dailyFetchedAt: resDaily.fetchedAt };
+            // `fetchedAt` dates the months' axis, so a daily-only fetch leaves it as it was.
+            next = { ...prev, fetchedAt: prev.fetchedAt ?? resDaily.fetchedAt, daily: resDaily.daily, dailyFetchedAt: resDaily.fetchedAt };
             db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, id);
           } else {
-            const prev = app.monthly ?? {};
-            const resMonthly = await fetchSpyMonthly(store, id, { source: 'detail', admin: userEmail });
-            next = { ...prev, fetchedAt: resMonthly.fetchedAt, months: resMonthly.months };
-            db.prepare('UPDATE apps SET monthly_json = ? WHERE store = ? AND id = ?').run(JSON.stringify(next), store, id);
+            // Same rule as spy-chart: bought when missing or over a week old, otherwise read back from the database.
+            next = await fetchAndSaveSpyChart(store, id, { includeDaily: false, source: 'detail', admin: userEmail });
           }
           return sendJson(res, formatMonthlyPayload(next));
         } catch (err) {
@@ -875,6 +874,26 @@ async function handleApi(req, res, urlObj, auth) {
     setSetting('daily_refresh', next);
     return sendJson(res, next);
   }
+  // The sync schedule: on/off, hour, AppstoreSpy and chart cycles, credits kept back, countries; plus when each job last ran.
+  if (pathname === '/api/settings/schedule' && method === 'GET') return sendJson(res, getScheduleConfig());
+  if (pathname === '/api/settings/schedule' && method === 'POST') {
+    const b = await readBody(req);
+    const cur = getScheduleConfig();
+    const num = (v, min, max, d) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : d);
+    const countries = Array.isArray(b.countries) ? b.countries.map(c => String(c).toLowerCase()).filter(c => /^[a-z]{2}$/.test(c)) : null;
+    const next = {
+      ...cur,
+      enabled: b.enabled == null ? cur.enabled : Boolean(b.enabled),
+      hour: num(b.hour, 0, 23, cur.hour),
+      spyEveryDays: num(b.spyEveryDays, 1, 90, cur.spyEveryDays),
+      monthlyEveryDays: num(b.monthlyEveryDays, 7, 120, cur.monthlyEveryDays),
+      monthlyLimit: num(b.monthlyLimit, 0, 500, cur.monthlyLimit),
+      minReserve: num(b.minReserve, 0, 1_000_000, cur.minReserve),
+      countries: countries?.length ? countries : cur.countries,
+    };
+    setSetting('schedule', next);
+    return sendJson(res, next);
+  }
   if (pathname === '/api/sync' && method === 'GET') return sendJson(res, syncState);
   if (pathname === '/api/sync' && method === 'POST') {
     const body = await readBody(req);
@@ -1011,14 +1030,19 @@ function getLanIps() {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`AppPulse running locally at: http://127.0.0.1:${PORT}/ (Owner mode)`);
+  console.log(`Gplay Research running locally at: http://127.0.0.1:${PORT}/ (Owner mode)`);
   console.log(`AppstoreSpy API: ${hasSpyApiKey() ? 'ACTIVE (APPSTORESPY_API_KEY loaded)' : 'OFF (chưa điền APPSTORESPY_API_KEY trong .env)'}`);
   for (const ip of getLanIps()) {
-    console.log(`AppPulse LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
+    console.log(`Gplay Research LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }
   // Daily installs are refreshed at most once a day (see runDailyRefreshIfDue); opening pages never triggers it.
   const dailyCfg = getDailyRefreshConfig();
   console.log(`Daily installs refresh: ${dailyCfg.enabled ? `ON, ${dailyCfg.limit} games/day after ${dailyCfg.hour}:00, keeps ${dailyCfg.minReserve} credits` : 'OFF'} (last run ${dailyCfg.lastRun ?? 'never'})`);
   setTimeout(() => runDailyRefreshIfDue(), 60_000);
   setInterval(() => runDailyRefreshIfDue(), 30 * 60_000);
+  // Scheduled syncs (see runScheduledSyncsIfDue): free sources daily, AppstoreSpy every 3 days, 12-month charts monthly.
+  const sched = getScheduleConfig();
+  console.log(`Scheduled sync: ${sched.enabled ? `ON after ${sched.hour}:00 · free daily · AppstoreSpy every ${sched.spyEveryDays}d (${sched.countries.join(',')}) · charts every ${sched.monthlyEveryDays}d, ${sched.monthlyLimit} apps · keeps ${sched.minReserve} credits` : 'OFF'} (last free ${sched.lastFree ?? 'never'}, spy ${sched.lastSpy ?? 'never'}, charts ${sched.lastMonthly ?? 'never'})`);
+  setTimeout(() => runScheduledSyncsIfDue(), 90_000);
+  setInterval(() => runScheduledSyncsIfDue(), 30 * 60_000);
 });

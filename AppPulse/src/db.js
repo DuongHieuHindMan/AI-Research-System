@@ -905,7 +905,7 @@ const LIST_COLS = `
   reviews, price, offers_iap, iap_range, ad_supported, content_rating,
   installs, installs_text, downloads_exact, downloads_lifetime, downloads_daily,
   downloads_month, revenue_month, revenue_lifetime, free_rank, free_other_rank, free_other_category,
-  monthly_json, countries_json, fresh, fresh_latest, has_this_month, signal_kind, signal_iaa, signal_fresh, wave_index, is_local_cjk
+  countries_json, fresh, fresh_latest, has_this_month, signal_kind, signal_iaa, signal_fresh, wave_index, is_local_cjk
 `;
 
 function rowToListApp(r) {
@@ -950,7 +950,9 @@ function rowToListApp(r) {
     free_rank: r.free_rank,
     free_other_rank: r.free_other_rank,
     free_other_category: r.free_other_category,
-    monthly: compactMonthlyForList(r.monthly_json),
+    // Lists never carry the chart: a row shows its "Xem biểu đồ" button, and the chart appears only once it is asked for
+    // (row button or detail panel), where the server reads it back or buys it again if missing or over a week old (user, 15/12/2026).
+    monthly: null,
     countries: parseJson(r.countries_json, ['us']),
     fresh: Boolean(r.fresh),
     freshLatest: Boolean(r.fresh_latest),

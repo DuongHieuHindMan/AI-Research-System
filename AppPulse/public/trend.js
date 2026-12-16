@@ -45,10 +45,18 @@ function normalizeDays(daily) {
 // axes and no hover: the cell only says which way a game is heading, the detail panel has the numbers. As there, a
 // month's figure sits mid-column, a day inside its month's column, and the daily line runs on into the months after
 // the last full one. A series with nothing above zero is left out.
+// Charts fetched on this page (row button, batch button, detail panel), by listing: a list drawn again from data
+// that predates the fetch still shows the line instead of the fetch button.
+const fetchedCharts = new Map();
+export function rememberChart(store, id, monthly) {
+  if (store && id && monthly) fetchedCharts.set(`${store}:${id}`, monthly);
+}
+
 export function trendCell(monthly, app = null) {
   const emptyCell = () => (app && (app.store === 'gp' || app.store === 'ios') && isAdmin
     ? `<button type="button" class="icon-btn trend-fetch-btn" data-trend-fetch="${esc(app.store)}:${esc(app.id)}" title="Xem biểu đồ 12 tháng" aria-label="Xem biểu đồ 12 tháng">${icon('chartAdd')}</button>`
     : NIL);
+  if (!monthly && app) monthly = fetchedCharts.get(`${app.store}:${app.id}`);
   if (!monthly) return emptyCell();
   const monthsArr = Array.isArray(monthly.months) ? monthly.months : [];
   const days = normalizeDays(monthly.daily);
