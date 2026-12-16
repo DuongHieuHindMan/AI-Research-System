@@ -12,6 +12,33 @@ export async function getPage(path, ms = 15000) {
   return r.text();
 }
 
+const PAUSE_MS = Number(process.env.APPPULSE_GAMEDATA_PAUSE_MS) || 700; // between board pages, to stay polite
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Every page of a board (`path?page=N`, 50 rows each) until an empty page or a page that does not go past the last rank:
+ * past its end (e.g. rank 2000 on /switch) the site keeps serving the last page. A page that fails 3 times ends the crawl
+ * with the pages already read (warned); a failing first page throws.
+ */
+export async function readBoard(path) {
+  const all = [];
+  for (let page = 1; ; page++) {
+    if (page > 1) await sleep(PAUSE_MS);
+    const url = page === 1 ? path : `${path}?page=${page}`;
+    let html, err;
+    for (let i = 0; i < 3 && html === undefined; i++) html = await getPage(url).catch(e => { err = e; return undefined; });
+    if (html === undefined) {
+      if (page === 1) throw err;
+      console.warn(`[gamedata] ${path}: dừng ở trang ${page} (${err.message}), giữ ${all.length} dòng đã đọc`);
+      break;
+    }
+    const rows = parseBoard(html);
+    if (!rows.length || (all.length && !(rows[0].rank > all.at(-1).rank))) break;
+    all.push(...rows);
+  }
+  return all;
+}
+
 const UNIT = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 /** '45.8B', '$980K', '1,234', '704,002 avg players' -> number; null when the text holds no number. */
 export function parseNum(s) {

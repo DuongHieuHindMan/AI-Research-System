@@ -37,7 +37,7 @@ test('metricsOf ids are platform-qualified and skip nulls', () => {
 // ---- Reference sources (games + game_metrics). Fixtures: trimmed real responses recorded 2026-12-15 (rawg.json is not recorded, see its _note).
 const { migrateCore } = await import('../src/core/schema.js');
 const { runPlatformSync } = await import('../src/core/sync-runner.js');
-const { parseBoard, parseGamePage } = await import('../src/lib/gamedata.js');
+const { parseBoard, parseGamePage, readBoard } = await import('../src/lib/gamedata.js');
 const { titleKey } = await import('../src/modules/console/util.js');
 const { listConsoleGames, listPlayers, refDetail, storeEstimates } = await import('../src/modules/console/repo.js');
 const { default: gamedata, boardMetrics, pageMetrics } = await import('../src/modules/console/sources/gamedata.js');
@@ -100,13 +100,14 @@ test('console/gamedata: board rows and game page -> ranges, ranks, Steam count, 
 
 test('console/gamedata: 3 boards + top game pages, a game on two boards is one item, robots.txt paths untouched', async () => {
   const out = await offline(url => {
+    if (url.includes('?page=2')) return ''; // past the last page
     if (url.endsWith('/playstation')) return fx('gamedata-board-ps.html');
     if (url.endsWith('/switch')) return fx('gamedata-board-switch.html');
     if (url.endsWith('/xbox')) return '<html>no table today</html>';
     return url.includes('/game/grand-theft-auto-vi') ? fx('gamedata-game.html') : null; // other game pages fail: boards still stand
   }, async calls => {
     const res = await gamedata.fetch();
-    assert.equal(calls.length, 3 + 6, '3 boards + one page per listed game (6 here, capped at 15)');
+    assert.equal(calls.length, 3 + 2 + 6, '3 boards + a page 2 for the 2 boards that had rows + one page per listed game (6 here, capped at 15)');
     assert.ok(!calls.some(u => /gamedata\.live\/(api|search)/.test(u)));
     return res;
   });
@@ -325,4 +326,10 @@ test('listConsoleGames: SQL paging, sort with nulls last, filters and q on a few
   assert.deepEqual(get({}).genres, ['Action', 'Game']);
   assert.equal(get({ q: '100%_off' }).total, 30, '% and _ in the search text are not wildcards');
   assert.equal(get({ q: 'GAME 2999' }).rows[0].id, 'g2999');
+});
+
+test('gamedata readBoard: every page until the site repeats its last page (it clamps past the end)', async () => {
+  const page = n => `<table class="board"><thead><tr><th>#</th><th>Game</th></tr></thead><tbody><tr><td>${n}</td><td><a href="/game/g${n}"><span class="t">G${n}</span></a></td></tr></tbody></table>`;
+  const rows = await offline(url => page(Math.min(Number(url.match(/page=(\d+)/)?.[1] ?? 1), 3)), () => readBoard('/switch'));
+  assert.deepEqual(rows.map(r => r.rank), [1, 2, 3]);
 });

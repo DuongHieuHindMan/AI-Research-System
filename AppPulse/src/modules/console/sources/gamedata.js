@@ -1,12 +1,12 @@
 // gamedata.live estimates of players on each console, via the shared reader (src/lib/gamedata.js):
-//   /playstation, /xbox, /switch   top 50 each: an estimated RANGE of players right now, rank, 7-day change
+//   /playstation, /xbox, /switch   every page (?page=N, 50 rows each, ~2000 games per board): an estimated RANGE of players right now, rank, 7-day change
 //   /game/<slug>                    only the top GAME_PAGES games, one at a time with a pause: Twitch viewers,
 //                                   the all-platform range, copies sold, developer, release date
 // No console maker publishes player counts. gamedata.live builds each range from Twitch viewers on the top 100 streams
 // x 15–60 players per viewer (row badge "Estimate"), from live Steam players / Steam's assumed 10–30% share of all
 // players ("Steam"), or from Fortnite's own count ("Fortnite"). Reference only: stored as kind 'band' / 'estimate'.
 // robots.txt disallows /api/ and /search; neither is requested.
-import { SITE, getPage, parseBoard, parseChange, parseGamePage, parseNum, parseRange } from '../../../lib/gamedata.js';
+import { SITE, getPage, parseChange, parseGamePage, parseNum, parseRange, readBoard } from '../../../lib/gamedata.js';
 import { collector } from '../../../lib/collector.js';
 import { sleep, titleKey } from '../util.js';
 
@@ -47,12 +47,12 @@ export function pageMetrics(page) {
 }
 
 export default {
-  id: 'gamedata', label: 'gamedata.live', order: 40, timeoutMs: 90000, shared: true,
+  id: 'gamedata', label: 'gamedata.live', order: 40, timeoutMs: 600000, shared: true,
   async fetch() {
     const boards = {};
     let lastError;
     for (const [sub, [path]] of Object.entries(BOARDS)) {
-      boards[sub] = await getPage(path).then(parseBoard).catch(err => { lastError = err; return []; }); // one board down keeps the others
+      boards[sub] = await readBoard(path).catch(err => { lastError = err; return []; }); // one board down keeps the others
       if (boards[sub].length && !boardMetrics(boards[sub][0], sub).metrics[0][1]) throw new Error(`gamedata.live: không đọc được khoảng người chơi ở ${path} (cấu trúc trang đổi?)`);
     }
     if (!Object.values(boards).some(rows => rows.length)) throw lastError ?? new Error('gamedata.live: không đọc được bảng console nào (cấu trúc trang đổi?)');

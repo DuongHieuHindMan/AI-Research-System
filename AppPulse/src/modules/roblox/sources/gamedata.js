@@ -1,10 +1,10 @@
 // gamedata.live via the shared reader (src/lib/gamedata.js). Three kinds of page:
-//   /roblox           the board, top 100 by players: players now, 24h peak, 7-day change
-//   /roblox-earnings  top 100 by estimated earnings: developer earnings + player spending per month (RANGES), hours per day
+//   /roblox           the board, every page (~96 pages of 50) by players: players now, 24h peak, 7-day change
+//   /roblox-earnings  every page by estimated earnings: developer earnings + player spending per month (RANGES), hours per day
 //   /game/<slug>      only for what the lists lack (visits, favourites, players per device) and for the game's Roblox id,
 //                     capped at GAME_PAGES per sync, one at a time with a pause
 // List rows carry a slug, not a Roblox id: a slug is resolved on its game page once and remembered.
-import { getPage, parseBoard, parseChange, parseGamePage, parseNum, parseRange } from '../../../lib/gamedata.js';
+import { getPage, parseChange, parseGamePage, parseNum, parseRange, readBoard } from '../../../lib/gamedata.js';
 import { cachedIds, cacheId, collector, normTitle, sleep, universeIds } from '../lib.js';
 
 const GAME_PAGES = 15;
@@ -46,14 +46,12 @@ export function pageMetrics(page) {
   };
 }
 
-const pages2 = async path => [...parseBoard(await getPage(path)), ...parseBoard(await getPage(`${path}?page=2`).catch(() => ''))];
-
 export default {
-  id: 'gamedata', label: 'gamedata.live', order: 60, timeoutMs: 90000,
+  id: 'gamedata', label: 'gamedata.live', order: 60, timeoutMs: 600000,
   async fetch({ db }) {
-    const board = (await pages2('/roblox')).filter(r => r.src === 'roblox');
+    const board = (await readBoard('/roblox')).filter(r => r.src === 'roblox');
     if (!board.length || boardMetrics(board[0])[0][1] == null) throw new Error('gamedata.live: không đọc được bảng /roblox (cấu trúc trang đổi?)');
-    const earnings = await pages2('/roblox-earnings').catch(() => []);
+    const earnings = await readBoard('/roblox-earnings').catch(() => []);
     if (earnings.length && !earningsMetrics(earnings[0])[0][1]) throw new Error('gamedata.live: không đọc được khoảng doanh thu ở /roblox-earnings (cấu trúc trang đổi?)');
     const rows = new Map([...earnings, ...board].map(r => [r.slug, r])); // slug -> a row (for title/icon)
 
