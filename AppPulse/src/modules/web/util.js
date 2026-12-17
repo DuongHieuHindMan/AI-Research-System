@@ -38,12 +38,22 @@ export function toIsoDay(str) {
   return new Date(ms).toISOString().slice(0, 10); // UTC day: the feeds are GMT, a local day shifted late-evening posts by one
 }
 
-/** Body of a URL; 429/503 wait (Retry-After, max 30 s) and retry twice; other failures throw with `.status`. */
+// A busy portal answers a 5xx or drops the connection now and then (GameDistribution: one 504 at page 113 of 220
+// ended a crawl, 2026-12-17): those are retried like a rate limit instead of ending the listing there.
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
+
+/** Body of a URL; 429/5xx and network errors wait (Retry-After, max 30 s) and retry twice; other failures throw with `.status`. */
 export async function getText(url, { headers, retries = 2, timeoutMs = 30000 } = {}) {
   for (let a = 0; ; a++) {
-    const r = await fetch(url, { headers: { 'user-agent': UA, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+    let r;
+    try {
+      r = await fetch(url, { headers: { 'user-agent': UA, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+      if (a < retries) { await sleep(5000 * (a + 1)); continue; }
+      throw err;
+    }
     if (r.ok) return r.text();
-    if ((r.status === 429 || r.status === 503) && a < retries) {
+    if (RETRY_STATUS.has(r.status) && a < retries) {
       await sleep(Math.min(30, Number(r.headers.get('retry-after')) || 5 * (a + 1)) * 1000);
       continue;
     }
