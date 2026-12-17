@@ -15,6 +15,7 @@
 - [6. PlayStation](#6-playstation) (13 chỉ số)
 - [7. Nintendo](#7-nintendo) (10 chỉ số)
 - [8. Roblox](#8-roblox) (15 chỉ số)
+- [9. Quảng cáo (mẫu quảng cáo)](#9-quảng-cáo-mẫu-quảng-cáo) (18 chỉ số) — [Mới] 17/12/2026
 
 ## Chú thích & Lưu ý
 
@@ -37,7 +38,7 @@
 - **Ước lượng**: Số của bên thứ ba, không phải số thật của store
 - **Doanh thu**: Mỗi tool định nghĩa khác (trừ phí store hay chưa, có DLC/quảng cáo không). Không cộng hay so trực tiếp
 - **Giá**: Giá và gói có thể đổi; Sensor Tower / VGI chỉ báo giá riêng
-- **Phạm vi**: Hiện gồm 8 nền tảng ở mục lục; chưa tách sheet cho Xbox và Epic Games Store (VGI, PlayTracker, Newzoo ở mục PlayStation có phủ thêm Xbox)
+- **Phạm vi**: Hiện gồm 8 nền tảng ở mục lục, cộng mục 9 (Quảng cáo) dùng chung cho mọi nền tảng; chưa tách sheet cho Xbox và Epic Games Store (VGI, PlayTracker, Newzoo ở mục PlayStation có phủ thêm Xbox)
 
 ## Tổng quan theo nền tảng
 
@@ -51,10 +52,11 @@
 | [6. PlayStation](#6-playstation) | Ước lượng trả phí; PlayTracker cho số người sở hữu | VGI ghi có chuỗi theo ngày; chưa rõ API có dữ liệu console | VGI có "add-on spend" từ 15/10/2025 | Không có API chính thức | 12 (8 free, 4 trả phí) |
 | [7. Nintendo](#7-nintendo) | Số bán trọn đời gồm bản tải về, chỉ cho game first-party; bán lẻ đĩa tại Nhật theo tuần | Không có | Không có | Có (khu vực Mỹ) | 9 (7 free, 2 trả phí) |
 | [8. Roblox](#8-roblox) | Không có download; có tổng visits công khai | Có: CCU và visits theo ngày qua tracker (RoMonitor, Rotrends, Statroblox) | Roblox không công bố. Có bảng Top Earning (thứ hạng) và ước lượng của profitable.app, Statroblox | Có ngày tạo (created), không phải ngày ra mắt | 14 (9 free, 1 trả phí, 4 hỗn hợp) |
+| [9. Quảng cáo](#9-quảng-cáo-mẫu-quảng-cáo) | Không áp dụng. Dữ liệu là mẫu quảng cáo (creative, copy), nhà quảng cáo, kênh | Ngày chạy đầu / cuối của creative (miễn phí); số ngày chạy, impressions ước lượng (trả phí) | Không. Chỉ có **chi phí mua quảng cáo** ước lượng (trả phí), không phải doanh thu | Ngày creative chạy lần đầu | 20 (8 free, 12 trả phí) |
 
 ## Danh sách nguồn tổng hợp
 
-Tổng cộng **87 nguồn** trên 8 nền tảng (`✔` = đã tự chạy/đọc trong phiên).
+Tổng cộng **107 nguồn** trên 8 nền tảng và mục Quảng cáo (`✔` = đã tự chạy/đọc trong phiên).
 
 | Nền tảng | Nguồn | Dữ liệu lấy được | Phí | Đã kiểm tra | Nền tảng / nguồn khác lấy được |
 | --- | --- | --- | --- | --- | --- |
@@ -145,6 +147,26 @@ Tổng cộng **87 nguồn** trên 8 nền tảng (`✔` = đã tự chạy/đ�
 | 8. Roblox | ✔ RoWatcher ([link](https://rowatcher.com/)) | CCU, lượt truy cập, ước lượng doanh thu | Miễn phí | Có | Chỉ Roblox |
 | 8. Roblox | ✔ CCUCheck ([link](https://ccucheck.com/)) | Theo dõi CCU và ước lượng doanh thu (Pro $29) | Miễn phí / Trả phí | Có | Chỉ Roblox |
 | 8. Roblox | ✔ Rolimon's ([link](https://www.rolimons.com/)) | Lịch sử game & kinh tế vật phẩm Limited Roblox | Miễn phí | Có | Chỉ Roblox |
+| 9. Quảng cáo | Meta Ad Library + Ad Library API ([link](https://www.facebook.com/ads/library/api)) | Creative, Page, ngày chạy, nơi hiển thị; impressions ước tính cho quảng cáo ở EU/UK | Miễn phí | Chưa | Facebook, Instagram, Messenger, Audience Network |
+| 9. Quảng cáo | TikTok Commercial Content API ([link](https://developers.tiktok.com/products/commercial-content-api/)) | Ngày đăng / lần cuối, targeting, số người xem quảng cáo | Miễn phí (đăng ký) | Chưa | Chỉ quảng cáo TikTok ở EU |
+| 9. Quảng cáo | TikTok Creative Center – Top Ads ([link](https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en)) | Top quảng cáo theo ngành / khu vực (chưa xác minh chỉ số) | Miễn phí | Chưa | Chỉ TikTok |
+| 9. Quảng cáo | Google Ads Transparency Center + BigQuery ([link](https://console.cloud.google.com/marketplace/product/bigquery-public-data/google-ads-transparency-center)) | Advertiser, định dạng, khoảng impressions theo khu vực, ngày hiển thị đầu / cuối | Miễn phí | Chưa | Google Search, YouTube, Display, Play (quảng cáo app) |
+| 9. Quảng cáo | ✔ 巨量创意 (Ocean Engine) ([link](https://cc.oceanengine.com/inspiration)) | Creative hot, landing page, insight ngành (cần tài khoản 巨量引擎) | Miễn phí (đăng nhập) | Có | Douyin, Toutiao, 穿山甲 (Trung Quốc) |
+| 9. Quảng cáo | X Ads Repository ([link](https://ads.x.com/ads-repository)) | Creative, ngày chạy, số người xem (khoảng) | Miễn phí | Chưa | Chỉ X |
+| 9. Quảng cáo | Snap Ads Gallery ([link](https://adsgallery.snap.com/)) | Quảng cáo ở EU và một số khu vực trong 12 tháng | Miễn phí | Chưa | Chỉ Snapchat |
+| 9. Quảng cáo | Microsoft Ad Library + API ([link](https://learn.microsoft.com/en-us/advertising/guides/ad-library-api?view=bingads-13)) | Nội dung quảng cáo, advertiser (quảng cáo tìm kiếm ở EEA) | Miễn phí | Chưa | Chỉ Bing |
+| 9. Quảng cáo | ✔ AppGrowing (有米云) CN / Global ([link](https://appgrowing.cn/page/pricing)) | Creative, BXH game đang chạy ads, số ngày chạy, chi phí ads ước lượng; có MCP/API | Trả phí | Có | Mobile game/app, mini game WeChat/Douyin, CN + global |
+| 9. Quảng cáo | SocialPeta / 广大大 ([link](https://guangdada.net/faq)) | Creative, advertiser, landing page, phân tích creative bằng AI | Trả phí (báo giá) | Chưa | App + web, toàn cầu |
+| 9. Quảng cáo | DataEye ADX 国内 / 海外 ([link](https://www.dataeye.com/oversea.html)) | Creative game & phim ngắn, BXH media / công ty | Trả phí | Chưa | 98 media TQ; 31 media ngoài TQ |
+| 9. Quảng cáo | Sensor Tower Ad Intelligence + Pathmatics ([link](https://sensortower.com/product/digital-advertising/pathmatics)) | Creative, advertiser, chi phí / impressions ước lượng; API qua Sensor Tower Connect | Trả phí (báo giá) | Chưa | Mobile ad network, web, social, CTV |
+| 9. Quảng cáo | Insightrackr ([link](https://www.insightrackr.com/)) | Creative, BXH app theo đầu tư quảng cáo, có tab Game | Trả phí | Chưa | 200+ media, 148 quốc gia |
+| 9. Quảng cáo | Apptica Ad Intelligence ([link](https://apptica.com/en/ad-intelligence)) | Banner, video, playable ads; ad network; publisher | Trả phí | Chưa | App Store + Google Play |
+| 9. Quảng cáo | MobileAction ([link](https://mobileaction.co/pricing/)) | Xu hướng creative theo danh mục / network, Apple Search Ads; có API riêng | Trả phí | Chưa | App Store + Google Play |
+| 9. Quảng cáo | BigSpy ([link](https://bigspy.com/pricing)) | Creative social + ad network, lọc ngành Game | Trả phí | Chưa | FB, IG, Google, YouTube, X, TikTok, Pangle, AppLovin |
+| 9. Quảng cáo | PiPiADS ([link](https://www.pipiads.com/pricing)) | Creative TikTok / Facebook theo credit; API qua sales | Trả phí | Chưa | TikTok, Facebook |
+| 9. Quảng cáo | AdSpy ([link](https://adspy.com/)) | Creative Facebook / Instagram | Trả phí | Chưa | Facebook, Instagram |
+| 9. Quảng cáo | Minea ([link](https://minea.com/pricing)) | Quảng cáo Meta, AI phân tích ad (thiên e-commerce) | Trả phí | Chưa | Meta |
+| 9. Quảng cáo | Foreplay ([link](https://www.foreplay.co/pricing)) | Swipe file: lưu và chia sẻ creative tham khảo | Trả phí | Chưa | Facebook, TikTok, Instagram, LinkedIn |
 
 ## 1. Play Store
 
@@ -221,7 +243,7 @@ Tổng cộng **87 nguồn** trên 8 nền tảng (`✔` = đã tự chạy/đ�
 | Người dùng | Số người đã chơi | Một phần | Mốc làm tròn | Trọn đời | Trang xếp hạng PC của WeChat ("1000万+人玩过") | Miễn phí | C | – |
 | Người dùng | MAU theo game | Một phần | Ước lượng (báo chí) | Tháng | QuestMobile ([link](http://www.gamelook.com.cn/2025/10/581075)) | Trả phí (báo cáo) | B | Ví dụ 《王者征途》 13.977 triệu MAU tháng 8 |
 | Doanh thu | Doanh thu (流水) theo game | Một phần | Ước lượng (báo chí) | Tháng | DataEye研究院 ([link](https://news.qq.com/rain/a/20250902A01U4Z00)) | Miễn phí (bài báo) | B | Không tool nào bán công khai số này theo game; link là bài tổng hợp mẫu trên news.qq.com (12/2026) |
-| Marketing | Mẫu quảng cáo, mức chi mua người dùng | Có (trả phí) | Ước lượng | Ngày | DataEye ADX; 有米云 AppGrowing ([link](https://www.dataeye.com)) | Trả phí (~¥12,000/năm DataEye) | B | Giá DataEye từ nguồn bên thứ ba; AppGrowing (appgrowing.cn) mạnh theo dõi mẫu quảng cáo mini game |
+| Marketing | Mẫu quảng cáo, mức chi mua người dùng | Có (trả phí) | Ước lượng | Ngày | DataEye ADX; 有米云 AppGrowing ([link](https://www.dataeye.com)) | Trả phí (DataEye ADX 国内 từ ¥12.000 / sản phẩm / năm, theo trang hãng) | B | Giá DataEye: [dataeye.com/adxray](https://www.dataeye.com/adxray.html) (tính theo từng sản phẩm theo dõi, xác minh 17/12/2026); AppGrowing (appgrowing.cn) mạnh theo dõi mẫu quảng cáo mini game. Xem thêm [mục 9](#9-quảng-cáo-mẫu-quảng-cáo) |
 | Quan tâm | Chỉ số phổ biến / tìm kiếm | Có | Chỉ số | Ngày | 阿拉丁指数; 巨量算数 (Douyin) ([link](https://trendinsight.oceanengine.com/)) | Miễn phí | B | Chỉ số tương đối, không phải số người dùng. 巨量算数 (trendinsight.oceanengine.com) truy cập ổn định; 阿拉丁指数 (aldzs.com) timeout khi kiểm tra từ ngoài TQ |
 | Thị trường | Doanh thu toàn thị trường, tỷ lệ IAP / quảng cáo | Có | Số công bố | Năm | CADPA (中国音数协) ([link](https://www.cadpa.org.cn/3277/202512/41770.html)) | Miễn phí | B | 2025: ¥53.535 tỷ; IAP 68.11%, quảng cáo 31.89% |
 | Thông tin | Ngày phát hành | Không | Không có | – | – | – | B | Ngày cấp 版号 / đăng ký không phải ngày ra mắt |
@@ -294,6 +316,34 @@ Tổng cộng **87 nguồn** trên 8 nền tảng (`✔` = đã tự chạy/đ�
 | Thông tin | Ngày tạo, nhà phát triển, thể loại | Có | Chính xác | – | Rotrends (cột Created); Roblox API games/v1/games (created) ([link](https://www.rotrends.com/games)) | Miễn phí | B | "Created" là ngày tạo place, có thể sớm hơn ngày ra mắt thật |
 | Download | Download / install | Không áp dụng | – | – | – | – | – | Game Roblox không cài riêng; dùng visits thay thế. App Roblox thì xem ở Play Store / App Store |
 | Game của bạn | DAU, người dùng mới, thời gian phiên, retention D1/D7/D30, doanh thu Robux theo ngày, tỷ lệ trả tiền, ARPPU, nguồn người chơi, benchmark | Có (chủ game) | Chính xác | Ngày | Roblox Creator Hub Analytics ([link](https://create.roblox.com/docs/production/analytics)) | Miễn phí | A | Benchmark so với game tương tự khi có từ 100 DAU. Watchlist game người khác chỉ hiện like ratio, CCU, ngày cập nhật, tên, chủ |
+
+## 9. Quảng cáo (mẫu quảng cáo)
+
+[Mới] 17/12/2026. Mục này dùng chung cho mọi nền tảng (mobile, PC, web, mini game). Dữ liệu là quảng cáo: creative, nhà quảng cáo, kênh, ngày chạy và (trả phí) chi phí ads ước lượng; **không có** download hay doanh thu của game.
+
+- **Miễn phí:** chỉ có số reach / impressions cho quảng cáo chạy ở **EU / UK** (luật DSA). Quảng cáo ở nơi khác thường chỉ xem được creative và ngày chạy.
+- **Trả phí:** có số ngày chạy, impressions và chi phí ads ước lượng toàn cầu; tool chuyên game là AppGrowing, SocialPeta / 广大大, DataEye ADX, Sensor Tower, Insightrackr, Apptica.
+
+| Nhóm chỉ số | Chỉ số | Lấy được? | Loại số liệu | Độ chi tiết | Nguồn | Phí | Kiểm chứng | Ghi chú |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Creative | Quảng cáo đang chạy trên Meta: creative, copy, Page, ngày bắt đầu, nơi hiển thị | Có | Chính xác | Hiện tại / toàn cầu | Meta Ad Library (web) ([link](https://www.facebook.com/ads/library/)) | Miễn phí | B | Quảng cáo vào thư viện trong vòng 24h sau lần hiển thị đầu. Ngày bắt đầu cho biết creative đã chạy bao lâu |
+| Creative | Creative + ngày chạy + impressions / reach ước tính, nhân khẩu học | Có | Chính xác (creative) / ước lượng (reach) | Ngày / EU, UK | Meta Ad Library API, endpoint `/ads_archive` ([link](https://www.facebook.com/ads/library/api)) | Miễn phí | B | Cần xác minh danh tính tại facebook.com/ID. API chỉ trả quảng cáo **giao tới EU/UK** (1 năm) và quảng cáo chính trị toàn cầu; game chạy nơi khác không có. Rate limit và tên trường chưa kiểm |
+| Creative | Quảng cáo TikTok: ngày đăng, lần cuối hiển thị, targeting, số người xem | Có | Chính xác / ước lượng | EU | TikTok Commercial Content API ([link](https://developers.tiktok.com/products/commercial-content-api/)) | Miễn phí (đăng ký, phản hồi ~2 ngày làm việc) | B | Chỉ quảng cáo ở EU; lưu tới 1 năm sau lần hiển thị cuối. Tra theo advertiser hoặc từ khóa |
+| Creative | Top Ads TikTok theo ngành / khu vực | Chưa rõ | – | – | TikTok Creative Center ([link](https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en)) | Miễn phí | C | 17/12/2026: trang render bằng JS; trình duyệt cloud bị HTTP 403. Bộ lọc, chỉ số (CTR, like…) và yêu cầu đăng nhập chưa xác minh |
+| Creative | Advertiser, định dạng, khoảng impressions theo khu vực, ngày hiển thị đầu / cuối | Có | Khoảng | Theo khu vực / EEA, Thổ Nhĩ Kỳ | Google Ads Transparency Center + BigQuery `bigquery-public-data.google_ads_transparency_center` ([link](https://console.cloud.google.com/marketplace/product/bigquery-public-data/google-ads-transparency-center)) | Miễn phí (1 TB truy vấn / tháng) | B | Dataset chỉ có quảng cáo ở EEA và Thổ Nhĩ Kỳ, không chứa ảnh/video (chỉ link sang Transparency Center). Phạm vi trang web ngoài EEA chưa xác minh |
+| Creative | Creative hot Douyin / Toutiao, landing page hot, insight ngành | Có (đăng nhập) | – | TQ | 巨量创意 ([link](https://cc.oceanengine.com/inspiration)) | Miễn phí (tài khoản 巨量引擎) | A | 17/12/2026: mở trang bị chuyển sang trang đăng nhập. Chưa xem được nội dung hay bộ lọc ngành game |
+| Creative | Thư viện quảng cáo DSA khác: creative, ngày chạy, người xem (khoảng) | Có | Khoảng | EU, 12 tháng | X Ads Repository ([link](https://ads.x.com/ads-repository)); Snap Ads Gallery ([link](https://adsgallery.snap.com/)); Microsoft Ad Library + API ([link](https://learn.microsoft.com/en-us/advertising/guides/ad-library-api?view=bingads-13)); LinkedIn Ad Library ([link](https://www.linkedin.com/ad-library)); Pinterest Ads Repository ([link](https://ads.pinterest.com/ads-repository/)) | Miễn phí | B | Ít giá trị cho game mobile: Microsoft chỉ là quảng cáo tìm kiếm Bing; LinkedIn / Pinterest hầu như không có game. Microsoft và Pinterest có API |
+| Ad intelligence | Creative, BXH game / mini game / nhà phát hành đang chạy ads, số ngày chạy, chi phí ads ước lượng, AI phân tích creative | Có (trả phí) | Ước lượng | Ngày / quốc gia, media | AppGrowing (有米云) ([link](https://appgrowing.cn/page/pricing)) | CN ¥12.800 / ¥26.800 / ¥69.800 mỗi năm; Global ~$2.990–4.990 / năm | B | Có MCP / API (JSON-RPC, Bearer key), mỗi dòng trừ 100 điểm. Ước lượng chi phí ads chỉ ở gói 至尊版. Giá Global từ bên thứ ba (chdh.me) |
+| Ad intelligence | Creative, advertiser, landing page, phân tích creative bằng AI | Có (trả phí) | Ước lượng | Chưa rõ | SocialPeta / 广大大 ([link](https://guangdada.net/faq)) | Báo giá (chỉ gói VIP) | B | Trang giá không đọc được; API chưa xác minh. Đối thủ trực tiếp của AppGrowing cho game |
+| Ad intelligence | Creative game & phim ngắn TQ, BXH media / công ty, nhận diện công ty chủ thể | Có (trả phí) | Ước lượng | TQ, 98 media | DataEye ADX 国内 (ADXray) ([link](https://www.dataeye.com/adxray.html)) | Từ ¥12.000 / sản phẩm / năm | B | Không thấy API |
+| Ad intelligence | Creative game đi nước ngoài, BXH theo nước / media / công ty, dịch copy | Có (trả phí) | Ước lượng | Ngoài TQ, 31 media | DataEye ADX 海外 ([link](https://www.dataeye.com/oversea.html)) | Từ ¥20.000 / sản phẩm / năm | B | Không thấy API |
+| Ad intelligence | Creative, advertiser, chi phí / impressions ước lượng | Có (trả phí) | Ước lượng | Toàn cầu | Sensor Tower Ad Intelligence + Pathmatics ([link](https://sensortower.com/product/digital-advertising/pathmatics)) | Báo giá riêng | B | API qua Sensor Tower Connect ([link](https://sensortower.com/product/connect)). data.ai đã gộp vào Sensor Tower (03/2024). Chưa đọc trang Ad Intelligence bản mobile |
+| Ad intelligence | Creative, BXH app theo đầu tư quảng cáo và download, tab Game | Có (trả phí) | Ước lượng | 148 quốc gia, 200+ media | Insightrackr ([link](https://www.insightrackr.com/)) | ~$100–300 / tháng (bên thứ ba) | C | Giá từ Capterra / G2, các nguồn không khớp. API chưa xác minh |
+| Ad intelligence | Banner, video, **playable ads**; ad network; publisher / nguồn traffic | Có (trả phí) | Ước lượng | App Store + Google Play | Apptica Ad Intelligence ([link](https://apptica.com/en/ad-intelligence)) | Chưa rõ | C | Trang giá trả 404. Tự nhận 420.000+ advertiser |
+| Ad intelligence | Xu hướng creative theo danh mục / nước / network; Apple Search Ads | Có (trả phí) | Ước lượng | Theo nước | MobileAction ([link](https://mobileaction.co/pricing/)) | Giá Ad Intelligence chưa rõ (gói ASO Lite $15 / tháng) | B | Có MobileAction API (80+ datapoint), giá không công bố |
+| Creative (spy tool) | Creative social + ad network, lọc ngành Game | Có (trả phí) | – | Theo media | BigSpy ([link](https://bigspy.com/pricing)) | $69 / $159 / $399 / $499 mỗi tháng | B | FB, IG, Google, YouTube, X, TikTok, Pangle (từ Growth), AppLovin (chỉ e-commerce). Không thấy API |
+| Creative (spy tool) | Creative TikTok / Facebook theo credit | Có (trả phí) | – | Theo media | PiPiADS ([link](https://www.pipiads.com/pricing)) | $24,5 / $49,5 / $450 mỗi tháng (trả năm, khuyến mãi tới 31/12/2026); trial 500 credit | B | API chỉ qua sales. Thiên e-commerce |
+| Creative (spy tool) | Creative Meta; swipe file | Có (trả phí) | – | Theo media | AdSpy $149 / tháng ([link](https://adspy.com/)); Minea $49–199 / tháng ([link](https://minea.com/pricing)); Foreplay từ $59 / tháng ([link](https://www.foreplay.co/pricing)) | Trả phí | B | Thiên e-commerce, không chuyên game. Foreplay dùng để lưu và chia sẻ creative trong team |
 
 ## Quy ước cập nhật
 
