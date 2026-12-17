@@ -57881,6 +57881,7 @@
    "web": true,
    "console": true,
    "trends": true,
+   "adcreatives": true,
    "roblox": true,
    "auto": "spy"
   }

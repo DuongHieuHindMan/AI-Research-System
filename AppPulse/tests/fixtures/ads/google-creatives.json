@@ -1,0 +1,109 @@
+{
+ "1": [
+  {
+   "1": "AR10208655539060080641",
+   "2": "CR02397323656544911361",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=7870692051&creativeId=832924657813&uiFeatures=12,54&versionId=4&assets=%3DH4sIAAAAAAAAAOPi5uLk6Oza-2EJjwAPAAsHzucNAAAA&sig=ACiVB_zIUcVOs7kNrFRtAGxAxoIL2RCrQA&htmlParentId=fletch-render-14955226155160091460&responseCallback=fletchCallback14955226155160091460"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1795777929",
+    "2": 635456000
+   },
+   "7": {
+    "1": "1797487723",
+    "2": 96228000
+   },
+   "12": "Supercell Oy",
+   "13": 20
+  },
+  {
+   "1": "AR10208655539060080641",
+   "2": "CR11580163296753352705",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=7870692051&creativeId=832924650865&uiFeatures=12,54&versionId=18&assets=%3DH4sIAAAAAAAAAOPi5uLkaNqw781bbgF-AOS5ae8NAAAA&sig=ACiVB_wXPPPA8BLLBdfXluvHETWMGMARTQ&htmlParentId=fletch-render-18111601835693593138&responseCallback=fletchCallback18111601835693593138"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1795777816",
+    "2": 311856000
+   },
+   "7": {
+    "1": "1797487712",
+    "2": 669492000
+   },
+   "12": "Supercell Oy",
+   "13": 20
+  },
+  {
+   "1": "AR10208655539060080641",
+   "2": "CR07768675452742270977",
+   "3": {
+    "3": {
+     "2": "<img src=\"https://tpc.googlesyndication.com/archive/simgad/16572155225519512378\" height=\"423\" width=\"724\">"
+    },
+    "5": true
+   },
+   "4": 2,
+   "6": {
+    "1": "1795917907",
+    "2": 149342000
+   },
+   "7": {
+    "1": "1797026398",
+    "2": 937083000
+   },
+   "12": "Supercell Oy",
+   "13": 14
+  },
+  {
+   "1": "AR10208655539060080641",
+   "2": "CR03782998578612404225",
+   "3": {
+    "3": {
+     "2": "<img src=\"https://tpc.googlesyndication.com/archive/simgad/18344344873664829909\" height=\"511\" width=\"724\">"
+    },
+    "5": true
+   },
+   "4": 2,
+   "6": {
+    "1": "1795856469",
+    "2": 698267000
+   },
+   "7": {
+    "1": "1797026397",
+    "2": 475098000
+   },
+   "12": "Supercell Oy",
+   "13": 14
+  },
+  {
+   "1": "AR10208655539060080641",
+   "2": "CR04779705869191348225",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=9821669588&creativeId=833334475438&uiFeatures=12,54&adGroupId=201265034054&assets=%3DH4sIAAAAAAAAAAEuANH_CiwKCQj7iYbe8gwQAwoJCO6ZnOzvDBAhCgkIh5Pc3fIMEAEKCQj8qrmLjAwQBi0a6mYuAAAA&sig=ACiVB_y9m4Yq1B0QCfyKHn88qCKd1vMRoA&htmlParentId=fletch-render-5175931400383310402&responseCallback=fletchCallback5175931400383310402"
+    }
+   },
+   "4": 2,
+   "6": {
+    "1": "1796162534",
+    "2": 51639000
+   },
+   "7": {
+    "1": "1797026398",
+    "2": 977908000
+   },
+   "12": "Supercell Oy",
+   "13": 11
+  }
+ ],
+ "2": "CgoAP7zmf8gXmLOTEhCxAqAuHQZ+Q7Fu0fEAAAAAGgn8+GTh+K6eiCI=",
+ "4": "1000",
+ "5": "2000"
+}

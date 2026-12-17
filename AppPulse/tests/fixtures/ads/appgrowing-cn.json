@@ -1,0 +1,9 @@
+{
+  "_note": "Built from the vendor-documented searchMaterials shape (data.domesticMaterialList.data[].material); not recorded live.",
+  "data": { "domesticMaterialList": { "data": [
+    { "material": { "id": 9001, "mtype": 201, "creative": { "slogan": "三国策略手游", "resource": [{ "path": "https://cdn.example.test/v/9001.mp4", "poster": "https://cdn.example.test/p/9001.jpg", "width": 720, "height": 1280 }] }, "campaign": [{ "type": 1, "id": 55, "name": "示例三国" }], "media": "抖音", "platform": "iOS", "startDate": "2026-12-01", "endDate": "2026-12-16", "duration": 15, "cnt_ad_id": 7, "material_score": 80 } },
+    { "material": { "id": 9002, "mtype": 102, "creative": { "slogan": "新服开启", "resource": [{ "path": "https://cdn.example.test/i/9002.png", "width": 640, "height": 360 }] }, "campaign": [{ "type": 1, "id": 56, "name": "示例消除" }], "media": "穿山甲", "platform": "Android", "startDate": "2026-12-10", "endDate": "2026-12-16", "duration": 6, "cnt_ad_id": 2, "material_score": 60 } },
+    { "material": { "id": 9003, "mtype": 103, "creative": { "slogan": "", "resource": [{ "path": "https://cdn.example.test/g/9003.gif" }] }, "campaign": [], "startDate": 1796083200, "endDate": 1797379200, "duration": 18 } },
+    { "material": { "id": 9004, "creative": { "slogan": "H5", "resource": [{ "path": "https://cdn.example.test/h/9004.html" }] }, "campaign": [{ "type": 1, "id": 57, "name": "示例H5" }], "startDate": "2026-12-12", "endDate": "2026-12-16" } }
+  ] } }
+}

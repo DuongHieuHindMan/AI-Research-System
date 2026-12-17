@@ -1,0 +1,90 @@
+{
+ "1": [
+  {
+   "1": "AR09665370256612261889",
+   "2": "CR02219055197768908801",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=6769496858&creativeId=823198833483&uiFeatures=12,54&adGroupId=198275005566&overlay=%3DH4sIAAAAAAAAAN2TMWsUQRiGmdxdXEbJjRvQCUH8CAdpvCPkINZCEDnlEGJU7CY732U_b242zs4lbHcErE5isBSthQQrK0XBCFaCTbDQSq3E1iqd3Lkqwv4Cu2EeeN_nHZjWAg9iVNqQxbDG59qJ8zE6C5ctdRDqcIU66KmHcEM5p6zPWh8YP64xjRxteEps-JbxN-yqw4hSSmw9Vk6jRQ2pRzTQQ_QpRIkxGHlaMwgaU1q3QBYUdMcta30yHjqJA4fKQJd8FKNNG3DNZeBjBEM98qjrqGlUCRdRjSxzSUdpt95xiOOI5gJolaXnYIt8DArM7wFb-YAGrFq600e4Tl2y67A89mm0zvDJTUr7zoTT_KTN32Es2IiSXmuvzE8p_UtAmRVULoov6GXlVXi_PHev_HXyPJ--lBjSKoMVZXBkt4lpWFndAJ_I10-Pzt6aQHv7WPC9Kk7ICZcfqg-D9yX-vBQMBoPPh5_ePTpgAiRss9N8anS3e3f4au-maMt2WAkWxW5pm0lezcmPgxdMhDIsQPsPvjFRk7U_6G_e_rOKWJJLBWS4k4lZOVsQ9_jJRyZm5EwBGu4cMTEv5wvQ4csvTDRls6DqvxkVCj7177_5CYACOJpWAwAA&sig=ACiVB_xmuT-PvR2-To12UrcfnW7qS2dcYA&htmlParentId=fletch-render-10008342867572000705&responseCallback=fletchCallback10008342867572000705"
+    }
+   },
+   "4": 1,
+   "6": {
+    "1": "1788438675",
+    "2": 110758000
+   },
+   "7": {
+    "1": "1797489256",
+    "2": 355001000
+   },
+   "12": "Nebula Studio LLC",
+   "13": 105
+  },
+  {
+   "1": "AR09665370256612261889",
+   "2": "CR01804704043273027585",
+   "3": {
+    "3": {
+     "2": "<img src=\"https://tpc.googlesyndication.com/archive/simgad/8812308329476327266\" height=\"411\" width=\"365\">"
+    },
+    "5": true
+   },
+   "4": 1,
+   "6": {
+    "1": "1699194572",
+    "2": 219581000
+   },
+   "7": {
+    "1": "1797479718",
+    "2": 473489000
+   },
+   "12": "Nebula Studio LLC",
+   "13": 672
+  },
+  {
+   "1": "AR09665370256612261889",
+   "2": "CR07137437718337814529",
+   "3": {
+    "3": {
+     "2": "<img src=\"https://tpc.googlesyndication.com/archive/simgad/2301111767082456711\" height=\"204\" width=\"348\">"
+    },
+    "5": true
+   },
+   "4": 1,
+   "6": {
+    "1": "1791459144",
+    "2": 258539000
+   },
+   "7": {
+    "1": "1797478806",
+    "2": 720840000
+   },
+   "12": "Nebula Studio LLC",
+   "13": 69
+  },
+  {
+   "1": "AR09665370256612261889",
+   "2": "CR14400689210757480449",
+   "3": {
+    "3": {
+     "2": "<img src=\"https://tpc.googlesyndication.com/archive/simgad/17523313204970906204\" height=\"222\" width=\"348\">"
+    },
+    "5": true
+   },
+   "4": 1,
+   "6": {
+    "1": "1791455534",
+    "2": 192360000
+   },
+   "7": {
+    "1": "1797477224",
+    "2": 124557000
+   },
+   "12": "Nebula Studio LLC",
+   "13": 70
+  }
+ ],
+ "2": "CgoAP7zm0wPyViHXEhCEdXNobPnKk5CT6TkAAAAAGgn8+H20+FC3xvw=",
+ "4": "100",
+ "5": "200"
+}

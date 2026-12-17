@@ -1,0 +1,7 @@
+{
+  "_note": "Built from the vendor-documented searchAdCreatives shape (material.creative.type, material.format[], material.impression_inc_2y); not recorded live.",
+  "data": { "list": [
+    { "material": { "id": "g1", "creative": { "type": 201, "resource": [{ "path": "https://cdn.example.test/v/g1.mp4", "poster": "https://cdn.example.test/p/g1.jpg" }] }, "format": [{ "id": 302, "name": "Rewarded Video" }], "campaign": [{ "id": 1, "name": "Example Merge" }], "impression_inc_2y": 1200000, "startDate": "2026-10-01", "endDate": "2026-12-15" } },
+    { "material": { "id": "g2", "creative": { "type": 102, "resource": [{ "path": "https://cdn.example.test/i/g2.png" }] }, "format": [{ "id": 310, "name": "Playable Ad" }], "campaign": [{ "id": 2, "name": "Example Runner" }], "impression_inc_2y": 50000, "startDate": "2026-11-01", "endDate": "2026-12-14" } }
+  ] }
+}

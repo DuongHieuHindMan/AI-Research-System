@@ -1711,3 +1711,15 @@ td.num .signal-line { justify-content: flex-end; }
 .trend-news a { color: var(--color-fg); text-decoration: none; }
 .trend-news a:hover { color: var(--color-link); text-decoration: underline; }
 .trend-actions { display: flex; gap: 6px; white-space: nowrap; }
+/* Quảng cáo section (17/12/2026): thumbnail cell, running badge, drawer hero. */
+.ads-thumb { width: 80px; height: 45px; border-radius: 4px; flex: none; background: var(--color-muted); object-fit: contain; }
+.ads-thumb-empty { display: grid; place-items: center; font-size: var(--text-xs); color: var(--color-muted-fg); text-align: center; line-height: 1.1; padding: 2px; }
+.ads-active { background: #14532d; color: #86efac; }
+.ads-table td.ads-note, .mini-table td.ads-note { min-width: 260px; max-width: 360px; white-space: normal; font-size: var(--text-sm); color: var(--color-muted-fg); }
+.ads-hero { display: grid; place-items: center; margin-bottom: 12px; }
+.ads-hero-img { width: 100%; max-height: 320px; border-radius: 8px; background: var(--color-muted); object-fit: contain; }
+.ads-hero-img.ads-thumb-empty { height: 120px; font-size: var(--text-md); }
+.ads-table tbody tr[data-adv] { cursor: pointer; }
+.source-badge[data-source='google-ads'] { background: #1e3a8a; color: #93c5fd; }
+.source-badge[data-source='meta-ads'] { background: #4c1d95; color: #c4b5fd; }
+.source-badge[data-source='appgrowing'] { background: #713f12; color: #fde047; }

@@ -1,0 +1,41 @@
+{
+  "_note": "Built from the documented ads_archive response shape (developers.facebook.com/docs/graph-api/reference/ads_archive); not recorded live.",
+  "data": [
+    {
+      "id": "1234567890123456",
+      "ad_creation_time": "2026-11-20",
+      "ad_creative_bodies": ["Build your village. Play free!"],
+      "ad_creative_link_titles": ["Clash Mini"],
+      "ad_creative_link_captions": ["supercell.com"],
+      "ad_delivery_start_time": "2026-11-21",
+      "ad_delivery_stop_time": "2026-12-01",
+      "ad_snapshot_url": "https://www.facebook.com/ads/archive/render_ad/?id=1234567890123456&access_token=SECRET_TOKEN",
+      "bylines": "Supercell Oy",
+      "languages": ["en"],
+      "page_id": "111222333",
+      "page_name": "Supercell",
+      "publisher_platforms": ["facebook", "instagram"],
+      "eu_total_reach": 48210
+    },
+    {
+      "id": "1234567890123457",
+      "ad_creation_time": "2026-12-10",
+      "ad_creative_bodies": [""],
+      "ad_delivery_start_time": "2026-12-10",
+      "page_id": "111222333",
+      "page_name": "Supercell",
+      "publisher_platforms": ["facebook"],
+      "impressions": { "lower_bound": "1000", "upper_bound": "4999" }
+    },
+    {
+      "id": "1234567890123458",
+      "ad_creation_time": "2026-12-11",
+      "ad_creative_bodies": ["Supercell fans discount shop"],
+      "ad_delivery_start_time": "2026-12-11",
+      "page_id": "999",
+      "page_name": "Random Shop",
+      "publisher_platforms": ["facebook"]
+    }
+  ],
+  "paging": { "cursors": { "before": "QVFI", "after": "QVFJ" }, "next": "https://graph.facebook.com/v21.0/ads_archive?after=QVFJ" }
+}

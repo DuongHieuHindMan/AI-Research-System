@@ -1,0 +1,86 @@
+{
+ "1": [
+  {
+   "1": "AR10706991454724554753",
+   "2": "CR17758149224320466945",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=6136327288&creativeId=802827355809&uiFeatures=12,54&adGroupId=195650499060&sig=ACiVB_zxkmb02ms9gKmPGQJuFQczQeBb9g&htmlParentId=fletch-render-12166599959938460243&responseCallback=fletchCallback12166599959938460243"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1774872230",
+    "2": 548763000
+   },
+   "7": {
+    "1": "1783867734",
+    "2": 857019000
+   },
+   "12": "Playtika Ltd.",
+   "13": 105
+  },
+  {
+   "1": "AR10706991454724554753",
+   "2": "CR03849626200116822017",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=6136327288&creativeId=802867512946&uiFeatures=12,54&versionId=2&sig=ACiVB_zfbR_5rrejD4ympzsQ6m1DZlXQCQ&htmlParentId=fletch-render-10500917202822566281&responseCallback=fletchCallback10500917202822566281"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1774871913",
+    "2": 941864000
+   },
+   "7": {
+    "1": "1783839513",
+    "2": 614170000
+   },
+   "12": "Playtika Ltd.",
+   "13": 103
+  },
+  {
+   "1": "AR10706991454724554753",
+   "2": "CR05627673116550365185",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=6136327288&creativeId=806873090627&uiFeatures=12,54&versionId=10&sig=ACiVB_zfW-Vl2_DWStK7VOSZejoFq2KqFQ&htmlParentId=fletch-render-7597107490427056163&responseCallback=fletchCallback7597107490427056163"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1777192672",
+    "2": 432748000
+   },
+   "7": {
+    "1": "1781434830",
+    "2": 185352000
+   },
+   "12": "Playtika Ltd.",
+   "13": 50
+  },
+  {
+   "1": "AR10706991454724554753",
+   "2": "CR02337261674236477441",
+   "3": {
+    "1": {
+     "4": "https://displayads-formats.googleusercontent.com/ads/preview/content.js?client=ads-integrity-transparency&obfuscatedCustomerId=6184288283&creativeId=772262771474&uiFeatures=12,54&versionId=70&sig=ACiVB_xnvU3XD66H4fh_cidcxdRoGRUP7A&htmlParentId=fletch-render-8289321062239262180&responseCallback=fletchCallback8289321062239262180"
+    }
+   },
+   "4": 3,
+   "6": {
+    "1": "1756803273",
+    "2": 391137000
+   },
+   "7": {
+    "1": "1777200065",
+    "2": 970845000
+   },
+   "12": "Playtika Ltd.",
+   "13": 237
+  }
+ ],
+ "4": "4",
+ "5": "4"
+}
