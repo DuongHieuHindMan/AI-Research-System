@@ -1,9 +1,10 @@
 // Rotrends: the JSON endpoint its own /games table calls (api.rotrends.com; robots.txt allows "*"). Games by players now,
-// with the site's average-session estimate. 2 requests per sync.
-import { collector, getText } from '../lib.js';
+// with the site's average-session estimate. PAGES requests per sync, a short pause between them.
+// Rotrends keys games by universe id, so every row is kept (the place-id sources resolve only a few new ids a sync).
+import { collector, getText, sleep } from '../lib.js';
 
 const FIELDS = 'game_name,place_id,icon_url,creator_name,primary_genre,created,playing,visits,favorited_count,like_ratio,up_votes,down_votes,est_avg_session_duration_naive';
-const PAGES = 2; // 100 games each, of ~383k
+const PAGES = 12; // 100 games each (the API's maximum), of ~383k: the top ~1,200 by players now (~700+ CCU at the last page)
 
 export function parse(body) {
   const games = body?.data?.games;
@@ -33,6 +34,7 @@ export default {
   async fetch() {
     const out = { items: [], metrics: [] };
     for (let page = 1; page <= PAGES; page++) {
+      if (page > 1) await sleep(300);
       const part = parse(JSON.parse(await getText(`https://api.rotrends.com/explore/games/all?page=${page}&page_size=100&sort=-playing&fields=${FIELDS}`)));
       out.items.push(...part.items);
       out.metrics.push(...part.metrics);
