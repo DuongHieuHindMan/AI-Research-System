@@ -31,7 +31,11 @@ const signalHideLocal = $('#signalHideLocal');
 
 // The list opens on the paid source's monthly revenue: one worldwide figure per game, steadier than a chart rank that
 // moves daily and differs by country. Games without a figure follow, in grossing order.
-const DEFAULT_SORT = { sort: 'revenue', dir: 'desc' };
+// thenBy: the columns that order the list after `sort`, each { key, dir }, added by Shift+click on a column (16/12/2026).
+// Always replaced, never changed in place, so DEFAULT_SORT's array stays empty.
+const DEFAULT_SORT = { sort: 'revenue', dir: 'desc', thenBy: [] };
+const MAX_THEN_SORTS = 2;
+const flipDir = dir => (dir === 'asc' ? 'desc' : 'asc');
 // view: 'charts' is the ranking the sidebar filters, 'favorites' the signed-in person's saved games, 'shared' someone's
 // saved games opened through their link, 'signals' the games the latest sync picked out (Nổi bật), narrowed to
 // the groups in `signalTags` when there are any. `shared` is that list, { token, owner }, kept while it has a tab.
@@ -148,6 +152,22 @@ const SORT_KEYS = new Set(COLUMNS.filter(c => c.key).map(c => c.key));
 const STORES_COLUMN = { id: 'stores', key: null, label: 'Cửa hàng', cls: 'signal-stores', head: () => '<span></span>' };
 // Apps come from the paid catalogue, never from a store chart, so they have no rank to show or sort by.
 const CHART_COLUMNS = new Set(['free']);
+// Followed by another column in the sort, a date orders by year (the server does the same, src/db.js sortRows).
+const DATE_SORT_KEYS = new Set(['released', 'beta', 'updated']);
+
+// The `then` of a link (key:dir,key:dir): the columns that order the list after the first.
+function parseThen(value) {
+  const seen = new Set([state.sort]);
+  const out = [];
+  for (const part of (value ?? '').split(',')) {
+    const [key, dir] = part.split(':');
+    if (!SORT_KEYS.has(key) || seen.has(key) || (appsShown() && CHART_COLUMNS.has(key))) continue;
+    seen.add(key);
+    out.push({ key, dir: dir === 'asc' ? 'asc' : 'desc' });
+    if (out.length === MAX_THEN_SORTS) break;
+  }
+  return out;
+}
 
 // pos = place among the games matching the filters. When it differs from the store chart rank,
 // the chart rank goes on a second line.
@@ -462,7 +482,9 @@ function applyColumns(e) {
   const kept = id => !shown.has(id);
   state.order = [...boxes.map(i => i.value), ...state.order.filter(kept)];
   state.hidden = new Set([...boxes.filter(i => !i.checked).map(i => i.value), ...[...state.hidden].filter(kept)]);
-  if (state.hidden.has(state.sort)) Object.assign(state, DEFAULT_SORT);
+  const hiddenKeys = new Set(COLUMNS.filter(c => c.key && state.hidden.has(c.id)).map(c => c.key));
+  if (hiddenKeys.has(state.sort)) Object.assign(state, DEFAULT_SORT);
+  else state.thenBy = state.thenBy.filter(s => !hiddenKeys.has(s.key));
   saveColumns();
   $('#columnsDialog').close();
   scheduleLoad({ resetPage: false, delay: 0 });
@@ -576,6 +598,7 @@ function applyParamsToForm(params) {
   const sort = params.get('sort');
   if (SORT_KEYS.has(sort) && !(appsShown() && CHART_COLUMNS.has(sort))) state.sort = sort;
   state.dir = params.get('dir') === 'desc' ? 'desc' : params.get('dir') === 'asc' ? 'asc' : COLUMNS.find(c => c.key === state.sort).dir;
+  state.thenBy = parseThen(params.get('then'));
   state.page = Math.max(1, Number(params.get('page')) || 1);
   state.playlist = Number(params.get('playlist')) || null;
 }
@@ -706,9 +729,12 @@ async function load() {
   // The sidebar's figure ranges narrow this tab too; a disabled box (no paid data) sends nothing, as on Tất cả game.
   const signalRanges = signals ? [...new FormData(form)].filter(([key, value]) => RANGE_KEYS.includes(key) && value !== '') : [];
   for (const [key, value] of signalRanges) params.set(key, value);
-  if (!signals && !INSIGHTS[state.view] && (state.sort !== DEFAULT_SORT.sort || state.dir !== DEFAULT_SORT.dir)) {
+  // Đã lưu draws the Nổi bật table, which sorts by one column.
+  const thenBy = savedList() ? [] : state.thenBy;
+  if (!signals && !INSIGHTS[state.view] && (state.sort !== DEFAULT_SORT.sort || state.dir !== DEFAULT_SORT.dir || thenBy.length)) {
     params.set('sort', state.sort);
     params.set('dir', state.dir);
+    if (thenBy.length) params.set('then', thenBy.map(s => `${s.key}:${s.dir}`).join(','));
   }
   if (state.page > 1 && !INSIGHTS[state.view]) params.set('page', state.page);
   if (savedList() && state.playlist !== null) params.set('playlist', state.playlist);
@@ -882,10 +908,18 @@ function renderHead() {
     const drag = c.fixed ? '' : ` draggable="true" data-col="${c.id}"`;
     const label = c.id === 'title' && appsShown() ? 'App' : c.label;
     if (!c.key) return `<th scope="col"${cls}${title}${drag}>${c.head ? c.head() : `<span>${esc(label)}</span>`}</th>`;
-    const active = c.key === state.sort;
-    const ariaSort = active ? ` aria-sort="${state.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
-    const arrow = active ? icon(state.dir === 'asc' ? 'up' : 'down') : icon('sort');
-    return `<th scope="col"${cls}${ariaSort}${title}${drag}><button type="button" class="sort-btn" data-sort="${c.key}">${esc(label)}${arrow}</button></th>`;
+    // Sorted by several columns, each shows its place in the order; aria-sort goes on the first alone, as ARIA asks.
+    const sorts = [{ key: state.sort, dir: state.dir }, ...state.thenBy];
+    const at = sorts.findIndex(s => s.key === c.key);
+    const sorted = sorts[at];
+    const ariaSort = at === 0 ? ` aria-sort="${state.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
+    const thCls = at > 0 ? ` class="${c.cls ? `${c.cls} ` : ''}is-sorted"` : cls;
+    const arrow = sorted ? icon(sorted.dir === 'asc' ? 'up' : 'down') : icon('sort');
+    const byYear = sorted && at < sorts.length - 1 && DATE_SORT_KEYS.has(c.key);
+    const rank = sorted && sorts.length > 1
+      ? `<span class="sort-rank"${byYear ? ' title="Xếp theo năm, trong mỗi năm theo cột sắp xếp tiếp theo"' : ''}>${at + 1}${byYear ? ' · năm' : ''}</span>` : '';
+    const hint = `${c.title ? `${c.title}\n\n` : ''}Shift+click: sắp xếp thêm theo cột này (tối đa ${MAX_THEN_SORTS + 1} cột)`;
+    return `<th scope="col"${thCls}${ariaSort} title="${esc(hint)}"${drag}><button type="button" class="sort-btn" data-sort="${c.key}">${esc(label)}${arrow}${rank}</button></th>`;
   }).join(''), 'data-sort');
 }
 
@@ -1127,7 +1161,7 @@ const scrollBox = view => (view === 'charts' ? tableWrap : view === 'signals' ? 
 function setView(view) {
   if (view === state.view) return;
   const box = scrollBox(state.view);
-  places.set(state.view, { list: { page: state.page, sort: state.sort, dir: state.dir, playlist: state.playlist }, top: box.scrollTop, left: box.scrollLeft, pageY: scrollY, opened: openedWaves() });
+  places.set(state.view, { list: { page: state.page, sort: state.sort, dir: state.dir, thenBy: state.thenBy, playlist: state.playlist }, top: box.scrollTop, left: box.scrollLeft, pageY: scrollY, opened: openedWaves() });
   state.view = view;
   pending = places.get(view) ?? null;
   if (pending) Object.assign(state, pending.list);
@@ -1316,12 +1350,22 @@ $('#headRow').addEventListener('click', e => {
   const btn = e.target.closest('[data-sort]');
   if (!btn) return;
   const key = btn.dataset.sort;
-  if (key === state.sort) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
-  else {
-    state.sort = key;
-    state.dir = COLUMNS.find(c => c.key === key).dir;
-  }
+  const ownDir = COLUMNS.find(c => c.key === key).dir;
+  const at = state.thenBy.findIndex(s => s.key === key);
+  // The first column flips with or without Shift, keeping the others. Shift+click on another adds it after them, then
+  // flips it, then takes it out; a plain click sorts by it alone.
+  if (key === state.sort) state.dir = flipDir(state.dir);
+  else if (!e.shiftKey) Object.assign(state, { sort: key, dir: ownDir, thenBy: [] });
+  else if (at < 0) {
+    if (state.thenBy.length >= MAX_THEN_SORTS) return toast(`Sắp xếp được tối đa ${MAX_THEN_SORTS + 1} cột cùng lúc`);
+    state.thenBy = [...state.thenBy, { key, dir: ownDir }];
+  } else if (state.thenBy[at].dir === ownDir) state.thenBy = state.thenBy.map((s, i) => (i === at ? { key, dir: flipDir(ownDir) } : s));
+  else state.thenBy = state.thenBy.filter((_, i) => i !== at);
   scheduleLoad({ delay: 0 });
+});
+// Shift+click would otherwise select the headers' text between the two clicks.
+$('#headRow').addEventListener('mousedown', e => {
+  if (e.shiftKey && e.target.closest('[data-sort]')) e.preventDefault();
 });
 
 bindSignalTable(savedView);
@@ -1336,8 +1380,9 @@ savedView.addEventListener('click', e => {
   const btn = e.target.closest('[data-sort]');
   if (!btn) return;
   const key = SAVED_SORT_KEYS[btn.dataset.sort];
-  if (key === state.sort) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+  if (key === state.sort) state.dir = flipDir(state.dir);
   else[state.sort, state.dir] = [key, 'desc'];
+  state.thenBy = [];
   scheduleLoad({ delay: 0 });
 });
 
@@ -1361,6 +1406,7 @@ function switchKind(kind) {
   if (!consoleShown()) consoleModule?.then(m => { if (!consoleShown()) m.resetConsole(); });
   if (!trendsShown()) trendsModule?.then(m => { if (!trendsShown()) m.resetTrends(); });
   if (appsShown() && CHART_COLUMNS.has(state.sort)) Object.assign(state, DEFAULT_SORT);
+  if (appsShown()) state.thenBy = state.thenBy.filter(s => !CHART_COLUMNS.has(s.key));
   if (appsShown() && GAME_VIEWS.has(state.view)) state.view = 'charts';
   // App nổi bật has launches alone, so a chip for another kind goes.
   if (appsShown()) for (const tag of state.signalTags) if (!APP_GROUPS.has(tag)) state.signalTags.delete(tag);

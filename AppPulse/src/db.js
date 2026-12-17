@@ -314,6 +314,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_apps_kind_dl ON apps (kind, downloads_month DESC);
   CREATE INDEX IF NOT EXISTS idx_apps_kind_daily ON apps (kind, downloads_daily DESC);
   CREATE INDEX IF NOT EXISTS idx_apps_kind_released ON apps (kind, released DESC);
+  CREATE INDEX IF NOT EXISTS idx_apps_kind_released_year ON apps (kind, substr(released, 1, 4));
   CREATE INDEX IF NOT EXISTS idx_apps_kind_signal ON apps (kind, signal_kind) WHERE signal_kind IS NOT NULL;
   CREATE INDEX IF NOT EXISTS idx_apps_kind_wave ON apps (kind, wave_index) WHERE wave_index IS NOT NULL;
   CREATE INDEX IF NOT EXISTS idx_apps_store_dev ON apps (store, developer);
@@ -628,15 +629,49 @@ function sortMetric(row, key) {
   }
 }
 
-function sortRows(rows, sortKey, dir) {
-  const sign = dir === 'asc' ? 1 : -1;
+// Columns holding a YYYY-MM-DD date. Followed by another column in a sort of several, such a column orders by year, so
+// the next one orders the games of each year (the user's call, 16/12/2026: "the oldest games, by daily downloads").
+const DATE_SORT_KEYS = new Set(['released', 'beta', 'updated']);
+const MAX_THEN_SORTS = 2;
+
+// The columns that order the list after the first, from `then` (key:dir,key:dir). Unknown keys, the first column again
+// and repeats are dropped.
+function parseThenSorts(params, sort) {
+  const seen = new Set([sort]);
+  const out = [];
+  for (const part of (params.get('then') ?? '').split(',')) {
+    const [key, d] = part.split(':');
+    if (!SORT_SQL[key] || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, dir: d === 'asc' ? 'asc' : 'desc' });
+    if (out.length === MAX_THEN_SORTS) break;
+  }
+  return out;
+}
+
+function sortRows(rows, sortKey, dir, thenBy = []) {
+  const keys = [{ key: sortKey, dir }, ...thenBy].map((s, i, all) => ({
+    ...s,
+    sign: s.dir === 'asc' ? 1 : -1,
+    year: i < all.length - 1 && DATE_SORT_KEYS.has(s.key),
+  }));
+  const metric = (row, k) => {
+    const v = sortMetric(row, k.key);
+    return k.year && v != null ? String(v).slice(0, 4) : v;
+  };
   return [...rows].sort((a, b) => {
-    const va = sortMetric(a, sortKey);
-    const vb = sortMetric(b, sortKey);
-    if (va == null || vb == null) return (va == null) - (vb == null);
-    if (va < vb) return -sign;
-    if (va > vb) return sign;
-    return (a.title ?? '').localeCompare(b.title ?? '');
+    // Two rows with no value in the last column keep the order they came in (by revenue, from the database).
+    let bothNull = false;
+    for (const k of keys) {
+      const va = metric(a, k);
+      const vb = metric(b, k);
+      bothNull = va == null && vb == null;
+      if (bothNull) continue;
+      if (va == null || vb == null) return (va == null) - (vb == null);
+      if (va < vb) return -k.sign;
+      if (va > vb) return k.sign;
+    }
+    return bothNull ? 0 : (a.title ?? '').localeCompare(b.title ?? '');
   });
 }
 
@@ -965,28 +1000,41 @@ function rowToListApp(r) {
   };
 }
 
-function sqlSortExpr(sortKey) {
-  switch (sortKey) {
-    case 'title': return 'title COLLATE NOCASE';
-    case 'beta': return 'beta';
-    case 'released': return 'released';
-    case 'installs': return 'COALESCE(downloads_exact, downloads_lifetime, installs)';
-    case 'ipd':
-    case 'daily': return 'NULLIF(downloads_daily, 0)';
-    case 'revenue':
-    case 'revenue_month': return 'revenue_month';
-    case 'downloads':
-    case 'downloads_month': return 'downloads_month';
-    case 'revenue_total': return 'revenue_lifetime';
-    case 'free': return 'COALESCE(free_rank, free_other_rank)';
-    case 'score': return 'score';
-    case 'ratings': return 'ratings';
-    case 'rpd': return 'ratings_per_day';
-    case 'reviews': return 'reviews';
-    case 'updated': return 'updated';
-    case 'price': return 'price';
-    default: return 'revenue_month';
-  }
+const SORT_SQL = {
+  title: 'title COLLATE NOCASE',
+  beta: 'beta',
+  released: 'released',
+  installs: 'COALESCE(downloads_exact, downloads_lifetime, installs)',
+  ipd: 'NULLIF(downloads_daily, 0)',
+  daily: 'NULLIF(downloads_daily, 0)',
+  revenue: 'revenue_month',
+  revenue_month: 'revenue_month',
+  downloads: 'downloads_month',
+  downloads_month: 'downloads_month',
+  revenue_total: 'revenue_lifetime',
+  free: 'COALESCE(free_rank, free_other_rank)',
+  score: 'score',
+  ratings: 'ratings',
+  rpd: 'ratings_per_day',
+  reviews: 'reviews',
+  updated: 'updated',
+  price: 'price',
+};
+const sqlSortExpr = sortKey => (Object.hasOwn(SORT_SQL, sortKey) ? SORT_SQL[sortKey] : 'revenue_month');
+
+// Use direct indexed ORDER BY for columns backed by B-tree indexes (400x faster on 750k+ rows). The year of release has
+// an index of its own (idx_apps_kind_released_year), so a year of games is all a sort of several columns sorts at once.
+const INDEXED_DIRECT = new Set(['revenue_month', 'downloads_month', 'downloads_daily', 'released', 'title COLLATE NOCASE', 'substr(released, 1, 4)']);
+
+// The ORDER BY of the first column and those that follow it; a column with no value goes last, whichever way it sorts.
+function sqlOrderBy(sort, dir, thenBy) {
+  const keys = [{ key: sort, dir }, ...thenBy];
+  return keys.map(({ key, dir: d }, i) => {
+    const col = sqlSortExpr(key);
+    const expr = i < keys.length - 1 && DATE_SORT_KEYS.has(key) ? `substr(${col}, 1, 4)` : col;
+    const dirSql = d === 'asc' ? 'ASC' : 'DESC';
+    return i === 0 && INDEXED_DIRECT.has(expr) ? `${expr} ${dirSql}` : `CASE WHEN ${expr} IS NULL THEN 1 ELSE 0 END ASC, ${expr} ${dirSql}`;
+  }).join(', ');
 }
 
 export function listApps(params, userEmail) {
@@ -997,6 +1045,7 @@ export function listApps(params, userEmail) {
   const q = (params.get('q') ?? '').trim().toLowerCase();
   const sort = params.get('sort') ?? 'revenue';
   const dir = params.get('dir') === 'asc' ? 'asc' : 'desc';
+  const thenBy = parseThenSorts(params, sort);
   const page = Math.max(1, Number(params.get('page')) || 1);
   const pageSize = Math.min(200, Math.max(1, Number(params.get('page_size')) || 100));
   const waveMap = getWaveMap(kind);
@@ -1169,13 +1218,7 @@ export function listApps(params, userEmail) {
   }
 
   const whereSql = where.join(' AND ');
-  const sortExpr = sqlSortExpr(sort);
-  const sortDirSql = dir === 'asc' ? 'ASC' : 'DESC';
-  // Use direct indexed ORDER BY for columns backed by B-tree indexes (400x faster on 750k+ rows)
-  const INDEXED_DIRECT = new Set(['revenue_month', 'downloads_month', 'downloads_daily', 'released', 'title COLLATE NOCASE']);
-  const orderSql = INDEXED_DIRECT.has(sortExpr)
-    ? `${sortExpr} ${sortDirSql}`
-    : `CASE WHEN ${sortExpr} IS NULL THEN 1 ELSE 0 END ASC, ${sortExpr} ${sortDirSql}`;
+  const orderSql = sqlOrderBy(sort, dir, thenBy);
 
   let mobileTotal;
   if (!hasFilters) {
@@ -1275,7 +1318,7 @@ export function listApps(params, userEmail) {
     if (rows.length < pageSize && extra.length) {
       const extraOffset = Math.max(0, offset - mobileTotal);
       const need = pageSize - rows.length;
-      rows = [...rows, ...sortRows(extra, sort, dir).slice(extraOffset, extraOffset + need)];
+      rows = [...rows, ...sortRows(extra, sort, dir, thenBy).slice(extraOffset, extraOffset + need)];
     }
   }
 

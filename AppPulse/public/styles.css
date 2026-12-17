@@ -747,6 +747,12 @@ select { cursor: pointer; }
 .sort-btn .icon { width: 14px; height: 14px; opacity: 0.45; }
 th[aria-sort] .sort-btn { color: var(--color-fg); }
 th[aria-sort] .sort-btn .icon { opacity: 1; color: var(--color-primary); }
+/* Sorted by several columns (Shift+click): the ones after the first, and each one's place in the order. */
+th.is-sorted .sort-btn { color: var(--color-fg); }
+th.is-sorted .sort-btn .icon { opacity: 0.8; color: var(--color-primary); }
+.sort-btn { user-select: none; }
+.sort-rank { flex: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--color-primary); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; white-space: nowrap; }
+th.is-sorted .sort-rank { opacity: 0.75; }
 .data-table th.num > span, .data-table th.num .sort-btn { justify-content: flex-end; }
 .data-table th[draggable='true'] > span { cursor: grab; }
 .data-table th.is-dragging { opacity: 0.5; }

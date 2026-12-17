@@ -63,6 +63,10 @@ fs.mkdirSync(ICON_CACHE_DIR, { recursive: true });
 const PORT = Number(process.env.PORT) || 3080;
 const HOST = process.env.HOST || '0.0.0.0';
 
+// One failed background job (sync, icon fetch, a dropped socket) must not take the whole site down: log it and keep serving.
+process.on('uncaughtException', err => console.error(`[${new Date().toISOString()}] uncaughtException:`, err));
+process.on('unhandledRejection', err => console.error(`[${new Date().toISOString()}] unhandledRejection:`, err));
+
 // Ensure base users & settings exist on fresh DB
 seedDatabase(false);
 
@@ -1028,6 +1032,12 @@ function getLanIps() {
   }
   return ips;
 }
+
+// A listen failure (port taken) exits so the launcher can retry, instead of hanging with no server.
+server.on('error', err => {
+  console.error(`[${new Date().toISOString()}] Server error:`, err.message);
+  if (!server.listening) process.exit(1);
+});
 
 server.listen(PORT, HOST, () => {
   console.log(`Gplay Research running locally at: http://127.0.0.1:${PORT}/ (Owner mode)`);
