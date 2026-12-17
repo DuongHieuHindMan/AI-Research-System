@@ -1,4 +1,4 @@
-# Secrets and runtime data: kept on disk, never in git
+# Secrets and runtime data: kept on disk, never in git. Each machine builds its own DB via `npm start` + `npm run sync:free` (see docs/PLAN-platform-modules.md)
 .env
 data/
 node_modules/

@@ -1,0 +1,62 @@
+{
+ "code": 0,
+ "message": "OK",
+ "ttl": 1,
+ "data": {
+  "trending": {
+   "title": "bilibili热搜",
+   "trackid": "15567831310207920489",
+   "list": [
+    {
+     "keyword": "习近平同特朗普举行会晤",
+     "show_name": "习近平同特朗普举行会晤",
+     "icon": "",
+     "uri": "",
+     "goto": "",
+     "heat_score": 11074489
+    },
+    {
+     "keyword": "复联5烂番茄创系列最低",
+     "show_name": "复联5烂番茄创系列最低",
+     "icon": "http://i0.hdslb.com/bfs/activity-plat/static/20221118/eaf2dd702d7cc14d8d9511190245d057/UF7B1wVKT2.png",
+     "uri": "",
+     "goto": "",
+     "heat_score": 10267466
+    },
+    {
+     "keyword": "浙大博士生称解决JEPA可信吗",
+     "show_name": "浙大博士生称解决JEPA可信吗",
+     "icon": "http://i0.hdslb.com/bfs/activity-plat/static/20221213/eaf2dd702d7cc14d8d9511190245d057/lrx9rnKo24.png",
+     "uri": "",
+     "goto": "",
+     "heat_score": 1716493
+    },
+    {
+     "keyword": "莱文特的数学成果能超过OpenAI吗",
+     "show_name": "莱文特的数学成果能超过OpenAI吗",
+     "icon": "http://i0.hdslb.com/bfs/activity-plat/static/20221213/eaf2dd702d7cc14d8d9511190245d057/lrx9rnKo24.png",
+     "uri": "",
+     "goto": "",
+     "heat_score": 1662125
+    },
+    {
+     "keyword": "大规模暴雨暴雪又在酝酿中",
+     "show_name": "大规模暴雨暴雪又在酝酿中",
+     "icon": "",
+     "uri": "",
+     "goto": "",
+     "heat_score": 680250
+    },
+    {
+     "keyword": "师生互扇风波背后的处理困境在哪",
+     "show_name": "师生互扇风波背后的处理困境在哪",
+     "icon": "",
+     "uri": "",
+     "goto": "",
+     "heat_score": 680206
+    }
+   ],
+   "top_list": []
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "_note": "NOT a recorded response: no RAWG_API_KEY was available when this source was written. Shape follows RAWG's API docs (GET /api/games?search=, GET /api/games/{id}); fields trimmed to the ones the source reads.",
+ "search": {
+  "count": 2,
+  "results": [
+   { "id": 900001, "slug": "mario-kart-world-tour", "name": "Mario Kart World Tour", "released": "2019-09-25", "metacritic": 59, "genres": [{ "id": 1, "name": "Racing", "slug": "racing" }] },
+   { "id": 900002, "slug": "mario-kart-world", "name": "Mario Kart World", "released": "2025-06-05", "metacritic": 86, "genres": [{ "id": 1, "name": "Racing", "slug": "racing" }] }
+  ]
+ },
+ "detail": {
+  "id": 900002, "slug": "mario-kart-world", "name": "Mario Kart World", "released": "2025-06-05", "metacritic": 86,
+  "genres": [{ "id": 1, "name": "Racing", "slug": "racing" }],
+  "developers": [{ "id": 1, "name": "Nintendo", "slug": "nintendo" }]
+ }
+}

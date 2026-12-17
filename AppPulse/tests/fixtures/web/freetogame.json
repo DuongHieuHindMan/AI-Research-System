@@ -1,0 +1,41 @@
+[
+ {
+  "id": 340,
+  "title": "Game Of Thrones Winter Is Coming",
+  "thumbnail": "https://www.freetogame.com/g/340/thumbnail.jpg",
+  "short_description": "A free-to-play browser-based RTS based on the George R.R. Martin novels and popular HBO series.",
+  "game_url": "https://www.freetogame.com/open/game-of-thrones-winter-is-coming",
+  "genre": "Strategy",
+  "platform": "Web Browser",
+  "publisher": "GTArcade",
+  "developer": "YOOZOO Games ",
+  "release_date": "2019-11-14",
+  "freetogame_profile_url": "https://www.freetogame.com/game-of-thrones-winter-is-coming"
+ },
+ {
+  "id": 645,
+  "title": "Crystal Saga Nova",
+  "thumbnail": "https://www.freetogame.com/g/645/thumbnail.jpg",
+  "short_description": "A free-to-play fantasy MMORPG playable on browsers.",
+  "game_url": "https://www.freetogame.com/open/crystal-saga-nova",
+  "genre": "MMORPG",
+  "platform": "Web Browser",
+  "publisher": "R2Games",
+  "developer": "F5 Game Company",
+  "release_date": "2026-05-26",
+  "freetogame_profile_url": "https://www.freetogame.com/crystal-saga-nova"
+ },
+ {
+  "id": 351,
+  "title": "Grand Prix Racing Online",
+  "thumbnail": "https://www.freetogame.com/g/351/thumbnail.jpg",
+  "short_description": "A free-to-play web-based motorsport management game.",
+  "game_url": "https://www.freetogame.com/open/gpro",
+  "genre": "Strategy",
+  "platform": "Web Browser",
+  "publisher": "GPRO.net",
+  "developer": "GPRO.net",
+  "release_date": "2006-08-01",
+  "freetogame_profile_url": "https://www.freetogame.com/gpro"
+ }
+]

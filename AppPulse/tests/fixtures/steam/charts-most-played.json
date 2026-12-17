@@ -1,0 +1,31 @@
+{
+ "response": {
+  "rollup_date": 1797292800,
+  "ranks": [
+   {
+    "rank": 1,
+    "appid": 730,
+    "last_week_rank": 1,
+    "peak_in_game": 1150279
+   },
+   {
+    "rank": 2,
+    "appid": 570,
+    "last_week_rank": 2,
+    "peak_in_game": 815837
+   },
+   {
+    "rank": 3,
+    "appid": 578080,
+    "last_week_rank": 3,
+    "peak_in_game": 838100
+   },
+   {
+    "rank": 4,
+    "appid": 2694490,
+    "last_week_rank": 82,
+    "peak_in_game": 569104
+   }
+  ]
+ }
+}

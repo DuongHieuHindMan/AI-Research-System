@@ -5,10 +5,13 @@
 // re-running resumes with 0 wasted credits.
 import { loadEnv } from './auth.js';
 import { db, getSetting, setSetting } from './db.js';
-import { fetchSpyCredits, hasSpyApiKey, normalizeSpyApp, spyRequest } from './sources/appstorespy.js';
-import { rebuildPairsSignalsWavesAndLinks } from './sync.js';
+import { loadPlatforms } from './core/registry.js';
+import { fetchSpyCredits, hasSpyApiKey, normalizeSpyApp, spyRequest } from './modules/mobile/lib/appstorespy.js';
+import { rebuildPairsSignalsWavesAndLinks } from './modules/mobile/sync.js';
 
 loadEnv();
+// The platform modules create the tables this script writes (apps…), and the rebuild calls every module's linkMobile.
+await loadPlatforms();
 
 const GP_GAME_CATEGORIES = [
   'GAME_ACTION', 'GAME_ADVENTURE', 'GAME_ARCADE', 'GAME_BOARD', 'GAME_CARD', 'GAME_CASINO',

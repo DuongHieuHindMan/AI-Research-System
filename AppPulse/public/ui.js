@@ -252,7 +252,10 @@ export function relativeAge(day) {
 
 
 
-export const STORE_NAME = {
+// A store this list does not know (a platform added later) keeps its id and a generic logo instead of undefined.
+const withFallback = (map, fallback) => new Proxy(map, { get: (t, k) => (k in t || typeof k !== 'string' ? t[k] : fallback(k)) });
+
+export const STORE_NAME = withFallback({
   gp: 'Google Play',
   ios: 'App Store',
   wx: 'WeChat',
@@ -263,7 +266,7 @@ export const STORE_NAME = {
   xbox: 'Xbox',
   nintendo: 'Nintendo Switch',
   console: 'Console',
-};
+}, k => k);
 
 
 
@@ -285,7 +288,7 @@ export const countryLabel = code => (code === 'all' ? COUNTRY_NAMES.all : `${cod
 
 export const flagUrl = code => `https://cdn.jsdelivr.net/npm/flag-icons@7.5.0/flags/4x3/${encodeURIComponent(String(code).toLowerCase())}.svg`;
 
-export const STORE_LOGO = {
+export const STORE_LOGO = withFallback({
   gp: '/img/googleplay.svg',
   ios: '/img/appstore.svg',
   wx: '/img/wechat.svg',
@@ -296,7 +299,7 @@ export const STORE_LOGO = {
   xbox: '/img/xbox.svg',
   nintendo: '/img/nintendo.svg',
   console: '/img/console.svg',
-};
+}, () => '/img/webgame.svg');
 
 export const storeBadge = store =>
 
@@ -436,11 +439,18 @@ export function pagerHtml({ total, page, pageSize, count }) {
 
 export function onPageChange(container, onPage) {
 
+  // A new page starts at the top: the window, the pager's ancestors and the table wrapper beside it.
+  const toTop = () => {
+    for (const el of [...container.parentElement.querySelectorAll('*'), ...ancestors(container)]) if (el.scrollTop) el.scrollTop = 0;
+    scrollTo({ top: 0 });
+  };
+  const go = (page, el) => { onPage(page, el); toTop(); };
+
   container.addEventListener('click', e => {
 
     const btn = e.target.closest('[data-page]');
 
-    if (btn && !btn.disabled) onPage(Number(btn.dataset.page), btn);
+    if (btn && !btn.disabled) go(Number(btn.dataset.page), btn);
 
   });
 
@@ -462,11 +472,13 @@ export function onPageChange(container, onPage) {
 
     box.value = page;
 
-    if (page !== Number(box.dataset.current)) onPage(page, box);
+    if (page !== Number(box.dataset.current)) go(page, box);
 
   });
 
 }
+
+function* ancestors(el) { for (let p = el.parentElement; p; p = p.parentElement) yield p; }
 
 
 

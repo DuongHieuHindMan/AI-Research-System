@@ -994,6 +994,11 @@ dialog::backdrop { background: var(--color-scrim); }
 .mini-table th { background: var(--color-muted); font-size: var(--text-xs); font-weight: 600; color: var(--color-muted-fg); white-space: nowrap; }
 .mini-table td { white-space: nowrap; }
 .mini-table .num { text-align: right; }
+/* Generic platform sections: an estimate names its source under the figure; the per-source comparison in the drawer. */
+.metric-src { display: block; font-family: var(--font-sans); font-size: var(--text-xs); font-style: normal; font-weight: 400; color: var(--color-muted-fg); }
+.compare-table td:first-child { white-space: normal; }
+.compare-table a { display: inline-flex; align-items: center; gap: var(--space-1); }
+.panel-note { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); }
 .delta-up { color: var(--color-up); }
 .delta-down { color: var(--color-down); }
 .rank-sub { display: block; font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 400; line-height: 1.2; color: var(--color-muted-fg); }
@@ -1628,6 +1633,18 @@ td.num .signal-line { justify-content: flex-end; }
 .source-badge[data-source='gamedistribution'] { background: #0c4a6e; color: #7dd3fc; }
 .source-badge[data-source='freetogame'] { background: #14532d; color: #86efac; }
 .source-badge[data-source='itch'] { background: #7f1d1d; color: #fca5a5; }
+/* Web Game sub-tabs (one per game site) and the badges of the extra sites */
+.web-tabs { flex-wrap: wrap; }
+.web-tab { white-space: nowrap; }
+.web-tab[data-empty] { opacity: .55; }
+.web-tab[aria-selected='true'] { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-primary); }
+.source-badge[data-source='crazygames'] { background: #4c1d95; color: #c4b5fd; }
+.source-badge[data-source='poki'] { background: #1e3a8a; color: #93c5fd; }
+.source-badge[data-source='gamepix'] { background: #831843; color: #f9a8d4; }
+.source-badge[data-source='gamemonetize'] { background: #134e4a; color: #5eead4; }
+.source-badge[data-source='y8'] { background: #713f12; color: #fde047; }
+.source-badge[data-source='armorgames'] { background: #3f3f46; color: #e4e4e7; }
+.source-badge[data-source='game-analytics'] { background: #365314; color: #bef264; }
 
 .console-plat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: var(--text-xs); font-weight: 500; }
 .console-plat img { border-radius: 4px; flex: none; }

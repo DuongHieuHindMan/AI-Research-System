@@ -1,0 +1,68 @@
+{
+ "pages": 47770,
+ "total": 143310,
+ "result": [
+  {
+   "steamId": 730,
+   "name": "Counter-Strike 2",
+   "copiesSold": 367866598,
+   "price": 0,
+   "reviewScore": 86,
+   "releaseDate": 1345521600000,
+   "developers": [
+    "Valve"
+   ],
+   "publishers": [
+    "Valve"
+   ],
+   "genres": [
+    "Action",
+    "Free To Play"
+   ]
+  },
+  {
+   "steamId": 578080,
+   "name": "PUBG: BATTLEGROUNDS",
+   "copiesSold": 189699216,
+   "price": 0,
+   "reviewScore": 61,
+   "releaseDate": 1513832400000,
+   "developers": [
+    "PUBG Corporation"
+   ],
+   "publishers": [
+    "KRAFTON, Inc."
+   ],
+   "genres": [
+    "Action",
+    "Adventure",
+    "Massively Multiplayer",
+    "Free To Play"
+   ]
+  },
+  {
+   "steamId": 570,
+   "name": "Dota 2",
+   "copiesSold": 201095394,
+   "price": 0,
+   "reviewScore": 80,
+   "releaseDate": 1373342400000,
+   "developers": [
+    "Valve"
+   ],
+   "publishers": [
+    "Valve"
+   ],
+   "genres": [
+    "Action",
+    "Strategy",
+    "Free To Play"
+   ]
+  }
+ ],
+ "next": {
+  "limit": 3,
+  "page": 1
+ },
+ "cacheTimestamp": 1797364834145
+}

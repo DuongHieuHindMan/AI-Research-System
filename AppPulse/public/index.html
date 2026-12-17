@@ -97,8 +97,8 @@
             <label for="f-store-console" title="Console: PlayStation · Xbox · Nintendo"><img src="/img/console.svg"
                 alt="Console" width="16" height="16"></label>
             <input type="radio" name="store" id="f-store-trends" value="trends" form="filterForm">
-            <label for="f-store-trends" title="Google Trends &amp; YouTube Gaming Video"><img src="/img/trends.svg"
-                alt="GG · YouTube" width="16" height="16"></label>
+            <label for="f-store-trends" title="Trend Radar: từ khóa đang hot trên nhiều nền tảng"><img src="/img/trends.svg"
+                alt="Trend Radar" width="16" height="16"></label>
           </div>
         </div>
       </div>
@@ -407,13 +407,9 @@
       </div>
 
       <div class="signals" id="trendsView" hidden>
-        <div class="view-tabs view-tabs-main" id="trendsTabs" role="tablist" aria-label="Google Trends &amp; YouTube">
-          <button type="button" class="view-tab" data-trends-tab="youtube" aria-pressed="true">YouTube Gaming
-            Video</button>
-          <button type="button" class="view-tab" data-trends-tab="google" aria-pressed="false">Google Trends</button>
-        </div>
         <div class="signal-bar" id="trendsBar"></div>
         <div class="signal-table-wrap" id="trendsBody"></div>
+        <div class="pager" id="trendsPager"></div>
       </div>
 
       <div class="state" id="state" hidden></div>
@@ -665,12 +661,7 @@
               <div class="check-row">
                 <label class="check"><input type="checkbox" name="kinds" value="game" checked>Game</label>
                 <label class="check"><input type="checkbox" name="kinds" value="app" checked>App</label>
-                <label class="check"><input type="checkbox" name="kinds" value="mini" checked>WeChat · Douyin</label>
-                <label class="check"><input type="checkbox" name="kinds" value="steam" checked>Steam (SteamDB)</label>
-                <label class="check"><input type="checkbox" name="kinds" value="web" checked>Web Game</label>
-                <label class="check"><input type="checkbox" name="kinds" value="console" checked>Console
-                  (PS/Xbox/Nintendo)</label>
-                <label class="check"><input type="checkbox" name="kinds" value="trends" checked>GG · YouTube</label>
+                <!-- the other platforms are added by sync-ui.js from /api/platforms -->
               </div>
             </fieldset>
             <fieldset class="field">

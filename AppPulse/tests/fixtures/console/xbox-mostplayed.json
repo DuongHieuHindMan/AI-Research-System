@@ -1,0 +1,85 @@
+{
+ "channels": {
+  "BROWSE_CHANNELID=_FILTERS=ORDERBY=MOSTPLAYED": {
+   "channelKey": "BROWSE_CHANNELID=_FILTERS=ORDERBY=MOSTPLAYED",
+   "products": [
+    {
+     "productId": "9PN8DW2WTFF8"
+    },
+    {
+     "productId": "9NP019G7NZXT"
+    },
+    {
+     "productId": "9NL3WWNZLZZN"
+    },
+    {
+     "productId": "9P8RQH67TTT1"
+    },
+    {
+     "productId": "BPJ686W6S0NH"
+    }
+   ],
+   "totalItems": 18270
+  }
+ },
+ "productSummaries": [
+  {
+   "productId": "9PN8DW2WTFF8",
+   "title": "Grand Theft Auto VI: Ultimate Edition",
+   "developerName": "Rockstar Games",
+   "publisherName": "Rockstar Games",
+   "releaseDate": "2026-11-20T05:00:00.0000000Z",
+   "images": {
+    "boxArt": {
+     "url": "https://store-images.s-microsoft.com/image/apps.41323.13733243493197803.a3412f95-9af3-40d3-b286-9282abd1d7a8.f5e16de0-9778-417b-a644-877be3227990"
+    }
+   }
+  },
+  {
+   "productId": "9NP019G7NZXT",
+   "title": "Grand Theft Auto VI",
+   "developerName": "Rockstar Games",
+   "publisherName": "Rockstar Games",
+   "releaseDate": "2026-11-20T05:00:00.0000000Z",
+   "images": {
+    "boxArt": {
+     "url": "https://store-images.s-microsoft.com/image/apps.182.14542422611289128.2df5f2de-8c5b-4180-adca-60031b66133a.ebf16897-415f-430c-8b57-c4cebc0b424d"
+    }
+   }
+  },
+  {
+   "productId": "9NL3WWNZLZZN",
+   "title": "Grand Theft Auto VI",
+   "developerName": "Rockstar Games",
+   "publisherName": "Rockstar Games",
+   "images": {
+    "boxArt": {
+     "url": "https://store-images.s-microsoft.com/image/apps.182.14542422611289128.2df5f2de-8c5b-4180-adca-60031b66133a.ebf16897-415f-430c-8b57-c4cebc0b424d"
+    }
+   }
+  },
+  {
+   "productId": "9P8RQH67TTT1",
+   "title": "Grand Theft Auto V (Xbox One & Xbox Series X|S)",
+   "developerName": "Rockstar Games",
+   "publisherName": "Rockstar Games",
+   "releaseDate": "2022-06-15T00:00:00.0000000Z",
+   "images": {
+    "boxArt": {
+     "url": "https://store-images.s-microsoft.com/image/apps.35504.14086826113896348.0ac2ef86-2cca-45c3-9d11-1dc9ac71c024.a47fb5d0-dcb9-4f4c-9c54-b22f2e8ec233"
+    }
+   }
+  },
+  {
+   "productId": "BPJ686W6S0NH",
+   "title": "Grand Theft Auto V (Xbox One)",
+   "developerName": "Rockstar North",
+   "publisherName": "Rockstar Games",
+   "images": {
+    "boxArt": {
+     "url": "https://store-images.s-microsoft.com/image/apps.7814.68565266983380288.0f5ef871-88c0-45f7-b108-6aacbc041fcf.b7e42789-b2bf-4b60-bf0a-f891f2f04226"
+    }
+   }
+  }
+ ]
+}

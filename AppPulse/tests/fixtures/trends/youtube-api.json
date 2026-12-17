@@ -1,0 +1,25 @@
+{
+ "kind": "youtube#videoListResponse",
+ "items": [
+  {
+   "id": "abc123",
+   "snippet": {
+    "title": "Elden Ring DLC trailer",
+    "categoryId": "20"
+   },
+   "statistics": {
+    "viewCount": "1234567"
+   }
+  },
+  {
+   "id": "def456",
+   "snippet": {
+    "title": "Daily vlog",
+    "categoryId": "22"
+   },
+   "statistics": {
+    "viewCount": "999"
+   }
+  }
+ ]
+}

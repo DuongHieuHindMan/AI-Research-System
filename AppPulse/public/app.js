@@ -16,7 +16,7 @@ import { accountsReady, favoriteButton, initAccount, onAccountChange, signedIn }
 import { ageCell, APP_GROUPS, betaCell, bindSignalTable, GROUP_LABELS, renderSignals, rowHtml as signalRowHtml, SIGNAL_SORT_KEYS, signalTable, sortHead } from './signals-ui.js';
 import { flashWave, openedWaves, renderLinked, renderWaves } from './insights-ui.js';
 import { initPlaylists, renderPlaylists } from './playlists-ui.js';
-import { initMinigames, loadMinigames, readMiniParams, resetMini } from './minigame-ui.js';
+import { gameSectionIds, initSections, isSection, resetSections, sectionIds, sectionLabel, sectionLogo, sectionUi } from './sections.js';
 
 const PAGE_SIZE = 100;
 // v3: saves column order as well as hidden columns, so older saves are not carried over.
@@ -43,41 +43,11 @@ const flipDir = dir => (dir === 'asc' ? 'desc' : 'asc');
 // apps have their list and their saved ones, the other tabs being about games.
 const state = { meta: null, kind: 'game', view: 'charts', shared: null, signalTags: new Set(), signalSort: null, signalDir: 'desc', ...DEFAULT_SORT, page: 1, playlist: null, reqId: 0, loadedOnce: false, hidden: new Set(), order: [], rows: [] };
 const appsShown = () => state.kind === 'app';
-// The WeChat | Douyin section (26/09/2026): mini games, ranks alone, drawn by minigame-ui.js in place of the tabs.
-// Opened by the store switch's WeChat logo since 27/09/2026, with Game still picked; `kind=mini` in the URL.
-const miniShown = () => state.kind === 'mini';
-const steamShown = () => state.kind === 'steam';
-const webShown = () => state.kind === 'web';
-const consoleShown = () => state.kind === 'console';
-const trendsShown = () => state.kind === 'trends';
-// Dedicated multi-platform sections drawn in place of the mobile store tabs.
-const SECTION_KINDS = new Set(['mini', 'steam', 'web', 'console', 'trends']);
-const sectionShown = () => SECTION_KINDS.has(state.kind);
-let steamModule = null;
-const steamUi = () => (steamModule ??= import('./steam-ui.js').then(m => {
-  m.initSteam(() => scheduleLoad({ delay: 0 }));
-  return m;
-}));
-let webModule = null;
-const webUi = () => (webModule ??= import('./webgames-ui.js').then(m => {
-  m.initWebGames(() => scheduleLoad({ delay: 0 }));
-  return m;
-}));
-let consoleModule = null;
-const consoleUi = () => (consoleModule ??= import('./console-ui.js').then(m => {
-  m.initConsole(() => scheduleLoad({ delay: 0 }));
-  return m;
-}));
-let trendsModule = null;
-const trendsUi = () => (trendsModule ??= import('./trends-ui.js').then(m => {
-  m.initTrends(() => scheduleLoad({ delay: 0 }));
-  return m;
-}));
-// URL choices for lazy-loaded sections, handed over once their modules load.
-let steamParams = null;
-let webParams = null;
-let consoleParams = null;
-let trendsParams = null;
+// The dedicated platform sections (WeChat | Douyin, Steam, Web, Console, Trends, ...) come from /api/platforms
+// (sections.js) and are drawn in place of the mobile tabs; `kind=<platform id>` in the URL.
+const sectionShown = () => isSection(state.kind);
+// URL choices of a section, handed over once its module has loaded.
+let sectionParams = null;
 // What the list counts, in its titles and empty states.
 const noun = () => (appsShown() ? 'app' : 'game');
 // How each kind's lists pick their games: CATALOGUE_FLOORS in src/sync.js, SIGNALS in src/signals.js.
@@ -539,33 +509,11 @@ function applyParamsToForm(params) {
   }
   countryPicker.render();
   setCategoryOptions();
-  state.kind = ['app', 'mini', 'steam', 'web', 'console', 'trends'].includes(params.get('kind')) ? params.get('kind') : 'game';
+  state.kind = params.get('kind') === 'app' || isSection(params.get('kind')) ? params.get('kind') : 'game';
   if (sectionShown()) {
     const tab = $(`#f-store-${state.kind}`);
     if (tab) tab.checked = true;
-  }
-  if (miniShown()) {
-    readMiniParams(params);
-    state.view = 'charts';
-    return;
-  }
-  if (steamShown()) {
-    steamParams = params;
-    state.view = 'charts';
-    return;
-  }
-  if (webShown()) {
-    webParams = params;
-    state.view = 'charts';
-    return;
-  }
-  if (consoleShown()) {
-    consoleParams = params;
-    state.view = 'charts';
-    return;
-  }
-  if (trendsShown()) {
-    trendsParams = params;
+    sectionParams = { kind: state.kind, params };
     state.view = 'charts';
     return;
   }
@@ -658,47 +606,15 @@ async function load() {
   const reqId = ++state.reqId;
   const place = pending;
   pending = null;
-  // The WeChat | Douyin section draws itself, from its own URL parameters.
-  if (miniShown()) {
+  // A section draws itself, from its own URL parameters.
+  if (sectionShown()) {
+    const kind = state.kind;
     renderView();
     pager.innerHTML = '';
-    await loadMinigames();
-    return;
-  }
-  if (steamShown()) {
-    renderView();
-    pager.innerHTML = '';
-    const steam = await steamUi();
-    if (steamParams) steam.readSteamParams(steamParams);
-    steamParams = null;
-    if (reqId === state.reqId && steamShown()) await steam.loadSteam();
-    return;
-  }
-  if (webShown()) {
-    renderView();
-    pager.innerHTML = '';
-    const web = await webUi();
-    if (webParams) web.readWebParams(webParams);
-    webParams = null;
-    if (reqId === state.reqId && webShown()) await web.loadWebGames();
-    return;
-  }
-  if (consoleShown()) {
-    renderView();
-    pager.innerHTML = '';
-    const con = await consoleUi();
-    if (consoleParams) con.readConsoleParams(consoleParams);
-    consoleParams = null;
-    if (reqId === state.reqId && consoleShown()) await con.loadConsole();
-    return;
-  }
-  if (trendsShown()) {
-    renderView();
-    pager.innerHTML = '';
-    const tr = await trendsUi();
-    if (trendsParams) tr.readTrendsParams(trendsParams);
-    trendsParams = null;
-    if (reqId === state.reqId && trendsShown()) await tr.loadTrends();
+    const ui = await sectionUi(kind);
+    if (sectionParams?.kind === kind) ui.read(sectionParams.params);
+    sectionParams = null;
+    if (reqId === state.reqId && state.kind === kind) await ui.load();
     return;
   }
   // Saved games and a search ignore the sidebar, so their URL carries none of it; the form keeps its values for the
@@ -851,14 +767,11 @@ async function loadMeta() {
   const gameCountsByPlatform = {
     gp,
     ios,
-    mini: extra.mini ?? 0,
-    steam: extra.steam ?? 0,
-    web: extra.web ?? 0,
-    console: extra.console ?? 0,
+    ...Object.fromEntries(gameSectionIds().map(id => [id, extra[id] ?? 0])),
   };
   const totalGames = meta.totalGames
     ?? Object.values(gameCountsByPlatform).reduce((sum, n) => sum + n, 0);
-  const shownPlatforms = PLATFORM_META.filter(p => p.key === 'gp' || p.key === 'ios' || gameCountsByPlatform[p.key] > 0);
+  const shownPlatforms = PLATFORM_META().filter(p => p.key === 'gp' || p.key === 'ios' || gameCountsByPlatform[p.key] > 0);
   const gameParts = shownPlatforms.map(p => platformCount(p.logo, p.name, gameCountsByPlatform[p.key]));
   const gameTitle = `Tổng ${totalGames.toLocaleString('en-US')} game (${shownPlatforms.map(p => `${p.name}: ${gameCountsByPlatform[p.key].toLocaleString('en-US')}`).join(' · ')})`;
   const apps = meta.appCounts ?? {};
@@ -873,18 +786,15 @@ async function loadMeta() {
   showRanges(hasPaid() && !!meta.spy?.search);
 }
 
-const PLATFORM_META = [
+const PLATFORM_META = () => [
   { key: 'gp', name: 'Google Play', logo: '/img/googleplay.svg' },
   { key: 'ios', name: 'App Store', logo: '/img/appstore.svg' },
-  { key: 'mini', name: 'WeChat · Douyin', logo: '/img/wechat.svg' },
-  { key: 'steam', name: 'Steam', logo: '/img/steam.svg' },
-  { key: 'web', name: 'Web Game', logo: '/img/webgame.svg' },
-  { key: 'console', name: 'Console', logo: '/img/console.svg' },
+  ...sectionIds().map(id => ({ key: id, name: sectionLabel(id), logo: sectionLogo(id) })),
 ];
 
 // The store/platform logo stands in for the name, which stays on as its alt and tooltip.
 const platformCount = (logo, name, n) =>
-  `<span class="meta-store"><img src="${logo}" alt="${esc(name)}" title="${esc(name)}" width="12" height="12">${n.toLocaleString('en-US')}</span>`;
+  `<span class="meta-store">${logo ? `<img src="${logo}" alt="${esc(name)}" title="${esc(name)}" width="12" height="12">` : `<span title="${esc(name)}">${esc(name)} </span>`}${n.toLocaleString('en-US')}</span>`;
 const storeCount = (store, n) => platformCount(STORE_LOGO[store], STORE_NAME[store], n);
 
 // One fact per line, so the block reads top to bottom instead of as one long sentence.
@@ -1007,7 +917,7 @@ function renderResults({ total, page, pageSize, rows, owner, playlist, playlists
   const extra = meta.extraCounts ?? {};
   const hasData = appsShown()
     ? (counts.gp ?? 0) + (counts.ios ?? 0) > 0
-    : (counts.gp ?? 0) + (counts.ios ?? 0) + (extra.mini ?? 0) + (extra.steam ?? 0) + (extra.web ?? 0) + (extra.console ?? 0) > 0;
+    : (counts.gp ?? 0) + (counts.ios ?? 0) + gameSectionIds().reduce((n, id) => n + (extra[id] ?? 0), 0) > 0;
   const favorites = state.view === 'favorites';
   const shared = state.view === 'shared';
   const count = `${total.toLocaleString('en-US')} ${noun()}`;
@@ -1074,7 +984,6 @@ function renderView() {
   const signals = state.view === 'signals';
   const insights = !!INSIGHTS[state.view];
   const apps = appsShown();
-  const mini = miniShown();
   const section = sectionShown();
   for (const tab of $('#viewTabs').querySelectorAll('[data-view]')) tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view));
   // Dedicated sections (WeChat, Steam, Web, Console, Trends) sit on the store switch with Game picked; none has apps.
@@ -1082,10 +991,10 @@ function renderView() {
   if (section) {
     const activeTab = $(`#f-store-${state.kind}`);
     if (activeTab) activeTab.checked = true;
-  } else if (SECTION_KINDS.has(fieldValue('store'))) {
+  } else if (isSection(fieldValue('store'))) {
     $('#f-store-all').checked = true;
   }
-  $('#f-store-mini').disabled = $('#f-store-steam').disabled = $('#f-store-web').disabled = $('#f-store-console').disabled = $('#f-store-trends').disabled = apps;
+  for (const id of sectionIds()) $(`#f-store-${id}`).disabled = apps;
   for (const view of GAME_VIEWS) $(`[data-view="${view}"]`).hidden = apps;
   $('[data-view="charts"]').textContent = apps ? 'Tất cả app' : 'Tất cả game';
   $('[data-view="signals"]').textContent = apps ? 'App nổi bật' : 'Game nổi bật';
@@ -1124,7 +1033,7 @@ function renderView() {
   for (const el of form.children) if (!RANGE_BOXES.includes(el)) el.inert = rangesOnly;
   // The stores are part of the form, outside it; on dedicated sections the mobile store buttons stay enabled to switch back.
   const disableMobileStores = !section && (saved || searching());
-  for (const radio of $('#storeSwitch').querySelectorAll('input:not(#f-store-mini):not(#f-store-steam):not(#f-store-web):not(#f-store-console):not(#f-store-trends)')) radio.disabled = disableMobileStores;
+  for (const radio of $('#storeSwitch').querySelectorAll('input')) if (!isSection(radio.value)) radio.disabled = disableMobileStores;
   $('#filters').classList.toggle('is-off', !section && ((saved && !rangesOnly) || searching()));
   field('q').hidden = saved;
   // A search looks through the whole database, whatever the filters say, so the owner's chip would do nothing.
@@ -1133,15 +1042,7 @@ function renderView() {
   $('#linkedQuery').hidden = state.view !== 'linked';
   $('#shareOpen').hidden = state.view !== 'favorites';
   // Dedicated multi-platform sections have their own bar and table, and none of the mobile tabs, filters or columns.
-  $('#miniView').hidden = !mini;
-  $('#steamView').hidden = !steamShown();
-  $('#webView').hidden = !webShown();
-  $('#consoleView').hidden = !consoleShown();
-  $('#trendsView').hidden = !trendsShown();
-  $('#steamFilters').hidden = !steamShown();
-  $('#webFilters').hidden = !webShown();
-  $('#consoleFilters').hidden = !consoleShown();
-  $('#trendsFilters').hidden = !trendsShown();
+  for (const id of sectionIds()) $(`#${id}View`).hidden = $(`#${id}Filters`).hidden = state.kind !== id;
   $('#viewTabs').hidden = section;
   form.hidden = section;
   if (section) {
@@ -1400,11 +1301,7 @@ function switchKind(kind) {
   places.clear();
   // Into a dedicated section the mobile tabs go, so coming back opens the list; out of it its table goes.
   if (sectionShown()) state.view = 'charts';
-  if (!miniShown()) resetMini();
-  if (!steamShown()) steamModule?.then(m => { if (!steamShown()) m.resetSteam(); });
-  if (!webShown()) webModule?.then(m => { if (!webShown()) m.resetWebGames(); });
-  if (!consoleShown()) consoleModule?.then(m => { if (!consoleShown()) m.resetConsole(); });
-  if (!trendsShown()) trendsModule?.then(m => { if (!trendsShown()) m.resetTrends(); });
+  resetSections(() => state.kind);
   if (appsShown() && CHART_COLUMNS.has(state.sort)) Object.assign(state, DEFAULT_SORT);
   if (appsShown()) state.thenBy = state.thenBy.filter(s => !CHART_COLUMNS.has(s.key));
   if (appsShown() && GAME_VIEWS.has(state.view)) state.view = 'charts';
@@ -1430,7 +1327,7 @@ for (const radio of document.querySelectorAll('input[name="kind"]')) {
 }
 // The store switch sits outside the form it belongs to, so its changes never bubble to the form's listeners.
 $('#storeSwitch').addEventListener('change', e => {
-  if (SECTION_KINDS.has(e.target.value)) return switchKind(e.target.value);
+  if (isSection(e.target.value)) return switchKind(e.target.value);
   setCategoryOptions();
   if (sectionShown()) switchKind('game');
   else scheduleLoad({ delay: 0 });
@@ -1595,7 +1492,7 @@ async function boot() {
   tbody.innerHTML = skeletonRows();
   try {
     // Without accounts the page still works: stars and tabs just stay hidden (see accountsReady).
-    await Promise.all([loadMeta(), initAccount({ kind: () => state.kind }).catch(err => console.error('Accounts unavailable:', err.message))]);
+    await Promise.all([initSections(() => scheduleLoad({ delay: 0 })), loadMeta(), initAccount({ kind: () => state.kind }).catch(err => console.error('Accounts unavailable:', err.message))]);
   } catch (err) {
     renderError(err.message);
     return;
@@ -1609,12 +1506,10 @@ async function boot() {
   initSync(() => state.meta, refresh);
   initFind(refresh);
   enableSpySearch(!!state.meta?.spy?.search);
-  initMinigames(() => scheduleLoad({ delay: 0 }));
-  // Deep-linked Steam / Web Game / Console drawers load their module on demand from any view.
+  // Deep-linked section drawers (#steam=..., #roblox=...) load their module on demand from any view.
   const openSectionHash = () => {
-    if (location.hash.startsWith('#steam=')) steamUi();
-    else if (location.hash.startsWith('#web=')) webUi();
-    else if (location.hash.startsWith('#console=')) consoleUi();
+    const id = location.hash.match(/^#([a-z][a-z0-9-]*)=/)?.[1];
+    if (isSection(id)) sectionUi(id);
   };
   openSectionHash();
   window.addEventListener('hashchange', openSectionHash);
