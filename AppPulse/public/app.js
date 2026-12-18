@@ -333,10 +333,13 @@ const genrePicker = initMultiSelect({
   buttonHtml: names => `${names.length === 0 || names.length === allGenres.length ? icon('grid') : ''}<span>${esc(genresText(names))}</span>`,
 });
 
-// Game classifications are AppMagic's, shared by both stores. Apps keep the stores' own genres.
+// Games are picked by the stores' own genres (both stores read with Google Play's keys) or AppMagic's classification.
+// Apps keep the stores' own genres.
 function setCategoryOptions() {
   const store = mobileStore();
-  categoryPicker.setOptions({ ...state.meta.gameTaxonomy, legacy: state.meta.categories.filter(c => c.key !== 'all').map(c => c.key) });
+  const counts = state.meta.categoryCounts ?? {};
+  const storeCats = state.meta.categories.filter(c => c.key !== 'all').map(c => ({ key: c.key, name: c.label, count: counts[c.key] ?? 0 }));
+  categoryPicker.setOptions({ ...state.meta.gameTaxonomy, store: storeCats });
   const genres = state.meta.appGenres ?? {};
   allGenres = store ? genres[store] ?? [] : [...new Set([...genres.gp ?? [], ...genres.ios ?? []])].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const genre = field('genre');

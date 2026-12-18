@@ -71,28 +71,12 @@
      "label": "Tất cả game"
     },
     {
-     "key": "GAME_PUZZLE",
-     "label": "Puzzle"
-    },
-    {
-     "key": "GAME_STRATEGY",
-     "label": "Strategy"
-    },
-    {
-     "key": "GAME_CASUAL",
-     "label": "Casual"
-    },
-    {
      "key": "GAME_ACTION",
      "label": "Action"
     },
     {
-     "key": "GAME_ROLE_PLAYING",
-     "label": "RPG"
-    },
-    {
-     "key": "GAME_SIMULATION",
-     "label": "Simulation"
+     "key": "GAME_ADVENTURE",
+     "label": "Adventure"
     },
     {
      "key": "GAME_ARCADE",
@@ -103,10 +87,77 @@
      "label": "Board & Party"
     },
     {
-     "key": "GAME_ADVENTURE",
-     "label": "Adventure"
+     "key": "GAME_CARD",
+     "label": "Card"
+    },
+    {
+     "key": "GAME_CASINO",
+     "label": "Casino"
+    },
+    {
+     "key": "GAME_CASUAL",
+     "label": "Casual"
+    },
+    {
+     "key": "GAME_EDUCATIONAL",
+     "label": "Educational"
+    },
+    {
+     "key": "GAME_MUSIC",
+     "label": "Music"
+    },
+    {
+     "key": "GAME_PUZZLE",
+     "label": "Puzzle"
+    },
+    {
+     "key": "GAME_RACING",
+     "label": "Racing"
+    },
+    {
+     "key": "GAME_ROLE_PLAYING",
+     "label": "RPG"
+    },
+    {
+     "key": "GAME_SIMULATION",
+     "label": "Simulation"
+    },
+    {
+     "key": "GAME_SPORTS",
+     "label": "Sports"
+    },
+    {
+     "key": "GAME_STRATEGY",
+     "label": "Strategy"
+    },
+    {
+     "key": "GAME_TRIVIA",
+     "label": "Trivia"
+    },
+    {
+     "key": "GAME_WORD",
+     "label": "Word"
     }
    ],
+   "categoryCounts": {
+    "GAME_ACTION": 7,
+    "GAME_ADVENTURE": 2,
+    "GAME_ARCADE": 3,
+    "GAME_BOARD": 6,
+    "GAME_CARD": 1,
+    "GAME_CASINO": 3,
+    "GAME_CASUAL": 10,
+    "GAME_EDUCATIONAL": 0,
+    "GAME_MUSIC": 0,
+    "GAME_PUZZLE": 21,
+    "GAME_RACING": 1,
+    "GAME_ROLE_PLAYING": 1,
+    "GAME_SIMULATION": 1,
+    "GAME_SPORTS": 0,
+    "GAME_STRATEGY": 9,
+    "GAME_TRIVIA": 0,
+    "GAME_WORD": 2
+   },
    "gameTaxonomy": {
     "meta": [
      "Casual",

@@ -3,18 +3,42 @@
 import { db, parseJson } from '../../db.js';
 import { collectListItems } from '../../core/list.js';
 
+// The stores' own game genres, every one Google Play has; App Store games carry the same keys (normalizeCategory).
 export const STORE_CATEGORIES = [
   { key: 'all', label: 'Tất cả game' },
-  { key: 'GAME_PUZZLE', label: 'Puzzle' },
-  { key: 'GAME_STRATEGY', label: 'Strategy' },
-  { key: 'GAME_CASUAL', label: 'Casual' },
   { key: 'GAME_ACTION', label: 'Action' },
-  { key: 'GAME_ROLE_PLAYING', label: 'RPG' },
-  { key: 'GAME_SIMULATION', label: 'Simulation' },
+  { key: 'GAME_ADVENTURE', label: 'Adventure' },
   { key: 'GAME_ARCADE', label: 'Arcade' },
   { key: 'GAME_BOARD', label: 'Board & Party' },
-  { key: 'GAME_ADVENTURE', label: 'Adventure' },
+  { key: 'GAME_CARD', label: 'Card' },
+  { key: 'GAME_CASINO', label: 'Casino' },
+  { key: 'GAME_CASUAL', label: 'Casual' },
+  { key: 'GAME_EDUCATIONAL', label: 'Educational' },
+  { key: 'GAME_MUSIC', label: 'Music' },
+  { key: 'GAME_PUZZLE', label: 'Puzzle' },
+  { key: 'GAME_RACING', label: 'Racing' },
+  { key: 'GAME_ROLE_PLAYING', label: 'RPG' },
+  { key: 'GAME_SIMULATION', label: 'Simulation' },
+  { key: 'GAME_SPORTS', label: 'Sports' },
+  { key: 'GAME_STRATEGY', label: 'Strategy' },
+  { key: 'GAME_TRIVIA', label: 'Trivia' },
+  { key: 'GAME_WORD', label: 'Word' },
 ];
+
+// Games per store category, shown beside each in the genre picker. Counting reads the whole apps table (most of a
+// second at a million games), so it is kept 10 minutes, apart from the 15 s meta cache.
+const categoryCountCache = { at: 0, value: null };
+function storeCategoryCounts() {
+  const now = Date.now();
+  if (categoryCountCache.value && now - categoryCountCache.at < 600_000) return categoryCountCache.value;
+  const counts = Object.fromEntries(STORE_CATEGORIES.filter(c => c.key !== 'all').map(c => [c.key, 0]));
+  for (const r of db.prepare("SELECT categories_json AS c, COUNT(*) AS n FROM apps WHERE kind = 'game' GROUP BY categories_json").all()) {
+    for (const key of new Set(parseJson(r.c, []))) if (key in counts) counts[key] += r.n;
+  }
+  categoryCountCache.at = now;
+  categoryCountCache.value = counts;
+  return counts;
+}
 
 export const GAME_TAXONOMY = {
   meta: ['Casual', 'Hybrid-Casual', 'Midcore', 'Hardcore', 'Hyper-Casual'],
@@ -166,6 +190,7 @@ export function mobileMeta() {
       appCounts,
       pairedMobileGames,
       categories: STORE_CATEGORIES,
+      categoryCounts: storeCategoryCounts(),
       gameTaxonomy: GAME_TAXONOMY,
       appGenres,
       signals: { total: sigGame, apps: sigApp },

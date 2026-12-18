@@ -3,10 +3,34 @@
 // sync.run fetches the stores (./lib), then every estimate provider (./estimates/*.js, see ./estimates.js).
 import { db } from '../../db.js';
 import { providers } from './estimates.js';
-import { hasSpyApiKey, spyEnabled } from './lib/appstorespy.js';
+import { hasSpyApiKey, normalizeCategory, spyEnabled } from './lib/appstorespy.js';
 import { mobileMeta } from './repo.js';
 import { routes } from './routes.js';
 import { finishStoreSync, getDailyRefreshConfig, rebuildPairsSignalsWavesAndLinks, refreshDailyInstalls, runSpyCatalogueSync, runStoreSync } from './sync.js';
+
+// App Store games stored before normalizeCategory read the GAMES_ prefix have genre 'GAMES PUZZLE' and category
+// "GAMES PUZZLE", which no category or genre filter matches: they are rewritten once, the way it reads them now.
+function fixAppStoreGenres(db) {
+  const DONE = 'mobile_ios_genres_fixed';
+  if (db.prepare('SELECT 1 FROM settings WHERE key = ?').get(DONE)) return;
+  const where = "store = 'ios' AND kind = 'game' AND genre LIKE 'GAMES %'";
+  const old = db.prepare(`SELECT DISTINCT genre FROM apps WHERE ${where}`).all().map(r => r.genre);
+  db.exec('BEGIN');
+  try {
+    if (old.length) {
+      // One pass over the table, whatever the number of genres.
+      const fixed = old.map(g => normalizeCategory('ios', g.replace(/ /g, '_'), 'GAME'));
+      const cases = old.map(() => 'WHEN ? THEN ?').join(' ');
+      db.prepare(`UPDATE apps SET genre = CASE genre ${cases} END, categories_json = CASE genre ${cases} END WHERE ${where}`)
+        .run(...old.flatMap((g, i) => [g, fixed[i].genre]), ...old.flatMap((g, i) => [g, JSON.stringify(fixed[i].categories)]));
+    }
+    db.prepare('INSERT OR REPLACE INTO settings (key, value_json) VALUES (?, ?)').run(DONE, JSON.stringify(new Date().toISOString()));
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
 
 export default {
   id: 'mobile',
@@ -160,6 +184,7 @@ export default {
     // The triggers only index rows written from now on: a database older than the search index is indexed once here,
     // or the list search and /api/find would find none of its apps.
     if (!hadSearchIndex) db.exec("INSERT INTO apps_fts(apps_fts) VALUES('rebuild')");
+    fixAppStoreGenres(db);
   },
 
   sync: {

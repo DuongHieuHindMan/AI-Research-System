@@ -190,3 +190,27 @@ test('AppstoreSpy: figures, catalogue, 12-month charts and credits in a sync; on
     process.env.APPSTORESPY_API_KEY = '';
   }
 });
+
+test('App Store genres read as Google Play keys; old GAMES_ rows are rewritten once', async () => {
+  const { normalizeCategory } = await import('../src/modules/mobile/lib/appstorespy.js');
+  assert.deepEqual(normalizeCategory('ios', 'GAMES_PUZZLE', 'GAME'), { kind: 'game', genre: 'Puzzle', categories: ['GAME_PUZZLE'] });
+  assert.deepEqual(normalizeCategory('ios', 'GAMES_ROLE_PLAYING', 'GAME'), { kind: 'game', genre: 'Role Playing', categories: ['GAME_ROLE_PLAYING'] });
+  assert.deepEqual(normalizeCategory('ios', 'GAMES_FAMILY', 'GAME'), { kind: 'game', genre: 'Family', categories: ['GAME_CASUAL'] }, 'Family counts as Casual');
+  assert.deepEqual(normalizeCategory('gp', 'GAME_CASUAL', 'GAME'), { kind: 'game', genre: 'Casual', categories: ['GAME_CASUAL'] });
+
+  const ins = db.prepare("INSERT INTO apps (store, id, kind, title, developer, genre, categories_json) VALUES (?, ?, 'game', 't', 'd', ?, ?)");
+  ins.run('ios', 'fix-1', 'GAMES PUZZLE', '["GAMES PUZZLE"]');
+  ins.run('ios', 'fix-2', 'GAMES FAMILY', '["GAMES FAMILY"]');
+  ins.run('gp', 'fix-3', 'Puzzle', '["GAME_PUZZLE"]');
+  db.prepare("DELETE FROM settings WHERE key = 'mobile_ios_genres_fixed'").run();
+  platform('mobile').migrate(db);
+  const row = id => ({ ...db.prepare('SELECT genre, categories_json FROM apps WHERE id = ?').get(id) });
+  assert.deepEqual(row('fix-1'), { genre: 'Puzzle', categories_json: '["GAME_PUZZLE"]' });
+  assert.deepEqual(row('fix-2'), { genre: 'Family', categories_json: '["GAME_CASUAL"]' });
+  assert.deepEqual(row('fix-3'), { genre: 'Puzzle', categories_json: '["GAME_PUZZLE"]' });
+  // Done once: a row written in the old form afterwards is left to the next sync.
+  ins.run('ios', 'fix-4', 'GAMES WORD', '["GAMES WORD"]');
+  platform('mobile').migrate(db);
+  assert.equal(row('fix-4').genre, 'GAMES WORD');
+  db.prepare("DELETE FROM apps WHERE id LIKE 'fix-%'").run();
+});

@@ -224,7 +224,9 @@ const LABEL_TO_GP_CAT = {
   strategy: 'GAME_STRATEGY', trivia: 'GAME_TRIVIA', word: 'GAME_WORD', family: 'GAME_CASUAL',
 };
 
-function normalizeCategory(store, rawCat, rawType) {
+// The App Store names its game genres GAMES_PUZZLE…, Google Play GAME_PUZZLE…: both are read as Google Play's keys, so
+// one category filter finds a game in both stores. The App Store has no Casual genre: its Family games count as Casual.
+export function normalizeCategory(store, rawCat, rawType) {
   const isGame = String(rawType || '').toUpperCase() === 'GAME'
     || String(rawCat || '').toUpperCase().startsWith('GAME');
   const cats = new Set();
@@ -237,12 +239,15 @@ function normalizeCategory(store, rawCat, rawType) {
       : [];
 
   for (const p of parts) {
-    const up = p.toUpperCase();
+    const up = p.toUpperCase().replace(/^GAMES_/, 'GAME_');
     if (GP_CAT_LABELS[up]) {
       cats.add(up);
       genre = GP_CAT_LABELS[up];
+    } else if (up === 'GAME_FAMILY') {
+      cats.add('GAME_CASUAL');
+      genre = 'Family';
     } else if (up !== 'GAMES' && up !== 'GAME' && up !== 'APPS' && up !== 'APP') {
-      const clean = p.replace(/^GAME_/, '').replace(/_/g, ' ').trim();
+      const clean = p.replace(/^GAMES?_/i, '').replace(/_/g, ' ').trim();
       const pretty = clean.replace(/\b\w/g, c => c.toUpperCase());
       if (pretty) genre = pretty;
       const mapped = LABEL_TO_GP_CAT[clean.toLowerCase()];

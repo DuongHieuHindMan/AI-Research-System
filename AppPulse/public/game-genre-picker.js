@@ -1,6 +1,7 @@
-import { $, esc, icon, positionMenu } from './ui.js';
+import { $, compact, esc, icon, positionMenu } from './ui.js';
 
-// AppMagic genre branches and audience tags. Changes are staged until Apply, like the other sidebar pickers.
+// The stores' own genres, then AppMagic's genre branches and audience tags. Changes are staged until Apply, like the
+// other sidebar pickers.
 export function initGameGenrePicker({ input, button, menu, label }) {
   const items = $('.menu-items', menu);
   const search = $('input[type="search"]', menu);
@@ -37,15 +38,16 @@ export function initGameGenrePicker({ input, button, menu, label }) {
       return `<div class="genre-node" style="--genre-depth:${depth}">
         <div class="genre-row">
           ${children ? `<button type="button" class="genre-expand" data-expand="${esc(node.key)}" aria-label="${esc(node.name)}" aria-expanded="${open}">${icon('right')}</button>` : '<span class="genre-spacer"></span>'}
-          <label class="check menu-check"><input type="checkbox" data-key="${esc(node.key)}" ${covered(node) ? 'checked' : ''}><span>${esc(node.name)}</span></label>
+          <label class="check menu-check"><input type="checkbox" data-key="${esc(node.key)}" ${covered(node) ? 'checked' : ''}><span>${esc(node.name)}</span>${node.count != null ? `<span class="genre-count">${compact(node.count)}</span>` : ''}</label>
         </div>
         ${children && open ? node.children.map(child => row(child, depth + 1, ownMatch)).join('') : ''}
       </div>`;
     };
     const groups = [
+      ['Thể loại store (Google Play · App Store)', roots.filter(n => !n.key.includes(':'))],
       ['Nhóm game', roots.filter(n => n.key.startsWith('meta:'))],
       ['Đồ họa', roots.filter(n => n.key.startsWith('art:'))],
-      ['Thể loại', roots.filter(n => !n.key.startsWith('meta:') && !n.key.startsWith('art:'))],
+      ['Thể loại AppMagic', roots.filter(n => n.key.startsWith('am:'))],
     ];
     items.innerHTML = groups.map(([title, group]) => {
       const html = group.map(n => row(n)).join('');
@@ -66,24 +68,24 @@ export function initGameGenrePicker({ input, button, menu, label }) {
     renderItems();
   }
 
-  function setOptions({ genres = [], meta = [], art = [], legacy = [] }) {
+  // store: the stores' own genres, [{ key: 'GAME_CASUAL', name, count }], keys without a prefix.
+  function setOptions({ genres = [], meta = [], art = [], store = [] }) {
     nodes = new Map();
     roots = [];
-    function add(key, name, parent = null) {
+    function add(key, name, parent = null, count = null) {
       if (nodes.has(key)) return nodes.get(key);
-      const node = { key, name, parent, children: [] };
+      const node = { key, name, parent, count, children: [] };
       nodes.set(key, node);
       (parent ? parent.children : roots).push(node);
       return node;
     }
+    for (const c of store) add(c.key, c.name, null, c.count);
     for (const name of meta) add(`meta:${name}`, name);
     for (const name of art) add(`art:${name}`, name);
     for (const path of genres) {
       let parent = null;
       for (const name of path) parent = add(`am:${name}`, name, parent);
     }
-    // Existing bookmarked store-category filters remain visible until removed.
-    for (const key of input.value.split(',')) if (legacy.includes(key)) add(key, `${label(key)} (Store)`);
     const sort = list => {
       list.sort((a, b) => a.name.localeCompare(b.name));
       list.forEach(n => sort(n.children));
