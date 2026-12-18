@@ -261,14 +261,41 @@ const gameCell = g => `<td class="col-game"><div class="game">
           <div class="game-sub"><span class="dev">${esc(g.developer)}</span></div>
         </div>
       </div></td>`;
+// New & Trending: the reasons the server measured (repo.js trendReasons) as badges, strongest first. Steam itself gives none.
+const TREND_NOTE = 'Steam không công bố lý do: New & Trending là bảng Steam tự xếp các game mới ra mắt theo độ phổ biến (doanh số, người chơi). Các nhãn dưới đây là tín hiệu AppPulse đo được.';
+const ddmm = day => (day ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : '');
+const ago = d => (d === 0 ? 'hôm nay' : `${d} ngày trước`);
+function reasonText(r) {
+  switch (r.kind) {
+    case 'list': return [`${r.label} #${r.rank}`, `Cùng lúc nằm trong bảng ${r.label} của Steam, hạng #${r.rank}`, true];
+    case 'entered': return ['Mới vào bảng', `Chưa có trong New & Trending ngày ${ddmm(r.since)}`, true];
+    case 'climb': return [`Lên ${r.by} hạng`, `Thăng ${r.by} hạng so với ngày ${ddmm(r.since)}`, true];
+    case 'ccu_up': return [`CCU +${r.pct}%`, `Người chơi đồng thời ${full(r.from)} → ${full(r.to)} trong ${r.days} ngày`, true];
+    case 'ccu': return [`${compact(r.ccu)} người chơi`, `CCU hiện tại ${full(r.ccu)} (chưa đủ lịch sử để đo mức tăng)`, r.ccu >= 10000];
+    case 'reviews_up': return [`+${compact(r.added)} đánh giá`, `Thêm ${full(r.added)} đánh giá Steam trong ${r.days} ngày`, true];
+    case 'acclaim': return [r.summary, `Đánh giá Steam: ${r.summary} · ${full(r.count)} đánh giá`, false];
+    case 'new': return [`Ra mắt ${ago(r.days)}`, `Phát hành ${r.released}`, false];
+    case 'update': return [`Cập nhật ${ago(r.days)}`, `Steam News: “${r.title ?? ''}”`, false];
+    case 'sale': return [`Giảm giá -${r.pct}%`, `Đang giảm ${r.pct}% trên Steam Store (Mỹ)`, false];
+    default: return null;
+  }
+}
+const reasonBadges = reasons => {
+  const shown = (reasons ?? []).map(reasonText).filter(Boolean);
+  return shown.length
+    ? `<div class="steam-why-list">${shown.map(([text, title, hot]) => `<span class="badge ${hot ? 'badge-hot' : 'badge-neutral'}" title="${esc(title)}">${esc(text)}</span>`).join('')}</div>`
+    : '<span class="steam-why-empty" title="Chưa có tín hiệu nào AppPulse đo được: Steam xếp game này theo dữ liệu nội bộ (doanh số, wishlist, người chơi)">Chưa đủ dữ liệu</span>';
+};
 const reviewCell = g => `<td><span class="steam-review" data-tone="${esc(g.review_tone)}">${esc(g.review_summary)}</span><span class="steam-review-count">${full(g.review_count)} đánh giá</span></td>`;
 
 function tableHtml(rows, { sources }) {
   const list = isList();
+  const why = state.tab === 'trending';
   return `<table class="data-table signal-table steam-table">
     <thead><tr>
       ${list ? sortTh('rank', 'Hạng', 'num') : ''}
       ${sortTh('title', 'Game', 'col-game')}
+      ${why ? `<th scope="col" class="steam-why" title="${esc(TREND_NOTE)}"><span>Vì sao trending</span></th>` : ''}
       <th scope="col"><span>Tags</span></th>
       ${sortTh('price', 'Giá', 'num')}
       ${sortTh('reviews', 'Đánh giá', '')}
@@ -284,6 +311,7 @@ function tableHtml(rows, { sources }) {
     <tbody>${rows.map(g => `<tr data-href="#steam=${encodeURIComponent(g.id)}">
       ${list ? `<td class="num">#${g.rank}</td>` : ''}
       ${gameCell(g)}
+      ${why ? `<td class="steam-why">${reasonBadges(g.reasons)}</td>` : ''}
       <td class="steam-tags">${esc((g.tags ?? []).slice(0, 4).join(' · ')) || NIL}</td>
       <td class="num">${priceCell(g)}</td>
       ${reviewCell(g)}
@@ -297,7 +325,7 @@ function tableHtml(rows, { sources }) {
       ${versionCells(g.mobiles)}
     </tr>`).join('')}</tbody>
   </table>
-  <p class="hint panel-note">Số bản bán, lượt sở hữu và doanh thu là ước lượng của bên thứ ba (nguồn ghi dưới số hoặc trong tooltip), không phải số Steam công bố.</p>`;
+  <p class="hint panel-note">${why ? `${esc(TREND_NOTE)} Xanh: tín hiệu mạnh (nằm trong bảng khác, thăng hạng, CCU/đánh giá tăng trong 7 ngày); xám: bối cảnh (mới ra mắt, vừa cập nhật, giảm giá). ` : ''}Số bản bán, lượt sở hữu và doanh thu là ước lượng của bên thứ ba (nguồn ghi dưới số hoặc trong tooltip), không phải số Steam công bố.</p>`;
 }
 
 // One estimate cell of the top view: '~367.9M' (a point estimate) or '~1M–9M' (a range), with the source's day in the tooltip.
@@ -406,6 +434,7 @@ async function open(id) {
         <div class="kpi"><div class="kpi-label">Ngày phát hành</div><div class="kpi-value">${g.released ? esc(g.released) : NIL}</div><div class="kpi-note">${esc(relativeAge(g.released))}</div></div>
         ${g.updated ? `<div class="kpi"><div class="kpi-label">Cập nhật gần nhất</div><div class="kpi-value">${esc(g.updated)}</div><div class="kpi-note">${esc(relativeAge(g.updated))} · ${safeUrl(g.updated_url) ? `<a href="${esc(safeUrl(g.updated_url))}" target="_blank" rel="noopener noreferrer">Steam News: “${esc(g.updated_title)}”${icon('external')}</a>` : `Steam News: “${esc(g.updated_title)}”`}</div></div>` : ''}
       </div>
+      ${g.trend ? `<section class="section"><h3>Vì sao đang trending · New &amp; Trending #${g.trend.rank}</h3><div class="panel steam-why-panel">${reasonBadges(g.trend.reasons)}<p class="hint">${esc(TREND_NOTE)}</p></div></section>` : ''}
       <div id="steamMedia">${mediaSection(state.currentApp)}</div>
       ${ranks}
       ${refSection(ref)}

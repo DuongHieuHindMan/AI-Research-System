@@ -72,6 +72,7 @@ export async function getSteamGame(id) {
     review_count: r.review_count, tags, ccu: r.ccu, owners_est: r.owners_est,
     revenue_est: r.revenue_est, mobiles: parseJson(r.mobiles_json, []), ranks: parseJson(r.ranks_json, []),
     screenshots: shots.length ? shots : [steamImg(r.id), steamImg(r.id, 'capsule_616x353.jpg')], description: r.description,
+    trend: trendOf(r.id),
   };
 }
 
@@ -84,7 +85,7 @@ export const TABS = [
   { id: 'charts-played', label: 'Most Played', list: 'charts-played', note: 'Steam Charts (Valve) · top 100 theo CCU đỉnh trong ngày' },
   { id: 'charts-ccu', label: 'CCU live', list: 'charts-ccu', note: 'Steam CCU (Valve) · mọi app có người chơi đang online, xếp theo CCU live (đo hot mỗi lần sync, phần còn lại theo vòng)' },
   { id: 'sellers', label: 'Top Sellers', list: 'sellers', note: 'Steam Store · bán chạy theo doanh thu (Mỹ)' },
-  { id: 'trending', label: 'New & Trending', list: 'trending', note: 'Steam Store · mới & thịnh hành (Mỹ)' },
+  { id: 'trending', label: 'New & Trending', list: 'trending', note: 'Steam Store · game mới ra mắt Steam xếp theo độ phổ biến (Mỹ) · cột Vì sao trending: tín hiệu AppPulse đo được' },
   { id: 'spy-2weeks', label: 'SteamSpy 2 tuần', list: 'spy-2weeks', note: 'SteamSpy · top 100 người chơi 2 tuần qua' },
   { id: 'spy-forever', label: 'SteamSpy all-time', list: 'spy-forever', note: 'SteamSpy · top 100 mọi thời đại' },
   { id: 'spy-owned', label: 'SteamSpy sở hữu', list: 'spy-owned', note: 'SteamSpy · top 100 lượt sở hữu' },
@@ -136,7 +137,77 @@ export function listSteamTab(params, p) {
 
   const total = db.prepare(`SELECT COUNT(*) AS n ${from} ${cond}`).get(...args).n;
   const rows = db.prepare(`SELECT ${COLS}${tab.list ? ', l.rank AS rank' : ''} ${from} ${cond} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE).map(rowOf);
+  if (tab.id === 'trending') {
+    const why = trendReasons(rows.map(r => r.id));
+    for (const r of rows) r.reasons = why.get(r.id) ?? [];
+  }
   return { tab: tab.id, total, page, pageSize: PAGE_SIZE, tags: topTags(), ...tabCounts(), sources: sourceNames(p), rows };
+}
+
+// ---- Why a game is on New & Trending. Steam does not say: the chart is its own popularity ranking of recent releases. These are
+// the signals AppPulse measures, strongest first; each { kind, ... } is worded by the UI (steam-ui.js reasonText).
+const TREND_RANK = 'rank_new_trending';
+const TREND_WINDOW = 7;          // days a growth is measured over (the oldest stored day inside it)
+const CROSS_LISTS = [['sellers', 'Top Sellers'], ['charts-played', 'Most Played'], ['spy-2weeks', 'SteamSpy 2 tuần']];
+const dayOf = ms => new Date(ms).toLocaleDateString('en-CA');
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+/** appids -> Map(id -> [reason...]); `today` (YYYY-MM-DD, local) is for tests. */
+export function trendReasons(ids, today = dayOf(Date.now())) {
+  const out = new Map(ids.map(id => [id, []]));
+  if (!ids.length) return out;
+  const marks = ids.map(() => '?').join(',');
+  const games = db.prepare(`SELECT id, released, ccu, discount_pct, review_summary, review_count, last_update, last_update_title, last_update_url FROM steam_games WHERE id IN (${marks})`).all(...ids);
+  const lists = db.prepare(`SELECT list, id, rank FROM steam_lists WHERE id IN (${marks}) AND list IN (${CROSS_LISTS.map(() => '?').join(',')})`).all(...ids, ...CROSS_LISTS.map(([l]) => l));
+  // The chart's own movement: rank on its newest stored day against the day before it (only when an earlier day exists at all,
+  // or the first sync would call every game a newcomer).
+  const { last: rankDay, prev: prevDay } = db.prepare(`SELECT MAX(day) AS last, (SELECT MAX(day) FROM game_metrics WHERE platform = 'steam' AND metric = ? AND day < (SELECT MAX(day) FROM game_metrics WHERE platform = 'steam' AND metric = ?)) AS prev
+    FROM game_metrics WHERE platform = 'steam' AND metric = ?`).get(TREND_RANK, TREND_RANK, TREND_RANK);
+  const since = dayOf(Date.parse(`${today}T12:00:00`) - (TREND_WINDOW + 7) * 86400000);
+  // per (game, metric, day): the highest value any source gave (ranks: the best, i.e. lowest)
+  const series = new Map();
+  for (const m of db.prepare(`SELECT game_id, metric, day, CASE WHEN metric = ? THEN MIN(value) ELSE MAX(value) END AS v FROM game_metrics
+      WHERE platform = 'steam' AND game_id IN (${marks}) AND metric IN (?, 'ccu_peak', 'ccu_live', 'reviews_total') AND day >= ? GROUP BY game_id, metric, day ORDER BY day`).all(TREND_RANK, ...ids, TREND_RANK, since)) {
+    const k = `${m.game_id}|${m.metric}`;
+    if (!series.has(k)) series.set(k, []);
+    series.get(k).push({ day: m.day, v: m.v });
+  }
+  // newest point against the oldest one at most TREND_WINDOW days before it: { from, to, days } or null
+  const growth = (id, metric) => {
+    const s = series.get(`${id}|${metric}`) ?? [], last = s.at(-1);
+    const first = last && s.find(p => p.day < last.day && daysBetween(p.day, last.day) <= TREND_WINDOW);
+    return first ? { from: first.v, to: last.v, days: daysBetween(first.day, last.day) } : null;
+  };
+  for (const g of games) {
+    const why = out.get(g.id);
+    for (const [list, label] of CROSS_LISTS) {
+      const hit = lists.find(l => l.id === g.id && l.list === list);
+      if (hit && hit.rank <= 100) why.push({ kind: 'list', list, label, rank: hit.rank });
+    }
+    if (prevDay) {
+      const ranks = series.get(`${g.id}|${TREND_RANK}`) ?? [], now = ranks.find(p => p.day === rankDay), before = ranks.find(p => p.day === prevDay);
+      if (now && !before) why.push({ kind: 'entered', since: prevDay });
+      else if (now && before && before.v - now.v >= 3) why.push({ kind: 'climb', by: before.v - now.v, since: prevDay });
+    }
+    const ccu = growth(g.id, 'ccu_peak') ?? growth(g.id, 'ccu_live');
+    if (ccu && ccu.to >= 100 && ccu.from > 0 && ccu.to >= ccu.from * 1.3) why.push({ kind: 'ccu_up', pct: Math.round((ccu.to / ccu.from - 1) * 100), from: ccu.from, to: ccu.to, days: ccu.days });
+    else if (g.ccu >= 1000) why.push({ kind: 'ccu', ccu: g.ccu });
+    const rev = growth(g.id, 'reviews_total');
+    if (rev && rev.to - rev.from >= 100) why.push({ kind: 'reviews_up', added: rev.to - rev.from, days: rev.days });
+    if (/overwhelmingly positive|very positive/i.test(g.review_summary ?? '') && g.review_count >= 50) why.push({ kind: 'acclaim', summary: g.review_summary, count: g.review_count });
+    const age = g.released ? daysBetween(g.released, today) : null;
+    if (age != null && age >= 0 && age <= 90) why.push({ kind: 'new', days: age, released: g.released });
+    const patched = g.last_update ? daysBetween(g.last_update, today) : null;
+    if (patched != null && patched >= 0 && patched <= 7) why.push({ kind: 'update', days: patched, title: g.last_update_title, url: g.last_update_url });
+    if (g.discount_pct > 0) why.push({ kind: 'sale', pct: g.discount_pct });
+  }
+  return out;
+}
+
+/** { rank, reasons } of one app on New & Trending, or null when it is not on the chart (the detail drawer). */
+export function trendOf(id) {
+  const hit = db.prepare("SELECT rank FROM steam_lists WHERE list = 'trending' AND id = ?").get(id);
+  return hit ? { rank: hit.rank, reasons: trendReasons([id]).get(id) } : null;
 }
 
 /** { tabs: every chip with its row count, estimates: games that have a copies / revenue estimate } for the chip row. */

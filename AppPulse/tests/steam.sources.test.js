@@ -290,3 +290,39 @@ test('API: tabs with counts, SQL paging/sort/filter, estimate ranking with per-s
   const t0 = performance.now(); steam.listItems(); const first = performance.now() - t0;
   const t1 = performance.now(); assert.equal(steam.listItems().length, 120); assert.ok(performance.now() - t1 < first + 5, 'memoized');
 });
+
+test('New & Trending: each row says why it is on the chart (cross lists, rank move, CCU / review growth, age, patch, sale)', () => {
+  db.exec('DELETE FROM steam_games; DELETE FROM steam_lists; DELETE FROM game_metrics');
+  const today = new Date().toLocaleDateString('en-CA');
+  const back = n => new Date(Date.parse(`${today}T12:00:00`) - n * 86400000).toLocaleDateString('en-CA');
+  const game = db.prepare('INSERT INTO steam_games (id, title, developer, released, ccu, discount_pct, review_summary, review_count, last_update, last_update_title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  game.run('1', 'Hot', 'D', back(5), 4000, 20, 'Very Positive', 900, back(1), 'Patch 1.1');
+  game.run('2', 'Fresh', 'D', back(200), 50, 0, 'Mixed', 10, null, null);
+  game.run('3', 'Quiet', 'D', null, 0, 0, null, 0, null, null);
+  const list = db.prepare('INSERT INTO steam_lists (list, id, rank) VALUES (?, ?, ?)');
+  [['trending', '1', 1], ['trending', '2', 2], ['trending', '3', 3], ['sellers', '1', 12]].forEach(r => list.run(...r));
+  const m = db.prepare("INSERT INTO game_metrics (platform, game_id, source, metric, value, kind, day) VALUES ('steam', ?, ?, ?, ?, 'exact', ?)");
+  m.run('1', 'steam-store', 'rank_new_trending', 9, back(1)); m.run('1', 'steam-store', 'rank_new_trending', 1, today);
+  m.run('3', 'steam-store', 'rank_new_trending', 3, back(1)); m.run('3', 'steam-store', 'rank_new_trending', 3, today);
+  m.run('2', 'steam-store', 'rank_new_trending', 2, today);
+  m.run('1', 'steam-charts', 'ccu_peak', 1000, back(6)); m.run('1', 'steam-charts', 'ccu_peak', 4000, today);
+  m.run('1', 'steamspy', 'reviews_total', 500, back(6)); m.run('1', 'steamspy', 'reviews_total', 900, today);
+  m.run('1', 'steam-charts', 'ccu_peak', 1, back(30)); // outside the window: not the base of the growth
+
+  const page = repo.listSteamTab(new URLSearchParams({ tab: 'trending' }), steam);
+  const why = Object.fromEntries(page.rows.map(r => [r.id, r.reasons.map(x => x.kind)]));
+  assert.deepEqual(why, { 1: ['list', 'climb', 'ccu_up', 'reviews_up', 'acclaim', 'new', 'update', 'sale'], 2: ['entered'], 3: [] });
+  const hot = page.rows[0].reasons;
+  assert.deepEqual(hot.find(r => r.kind === 'list'), { kind: 'list', list: 'sellers', label: 'Top Sellers', rank: 12 });
+  assert.deepEqual(hot.find(r => r.kind === 'climb'), { kind: 'climb', by: 8, since: back(1) });
+  assert.deepEqual(hot.find(r => r.kind === 'ccu_up'), { kind: 'ccu_up', pct: 300, from: 1000, to: 4000, days: 6 });
+  assert.equal(hot.find(r => r.kind === 'reviews_up').added, 400);
+  assert.equal(hot.find(r => r.kind === 'new').days, 5);
+  assert.equal(repo.listSteamTab(new URLSearchParams({ tab: 'sellers' }), steam).rows[0].reasons, undefined, 'only the trending tab carries reasons');
+  assert.deepEqual(repo.trendOf('2'), { rank: 2, reasons: [{ kind: 'entered', since: back(1) }] });
+  assert.equal(repo.trendOf('nope'), null);
+
+  // the first sync of the chart: no earlier day, so nobody is a newcomer
+  db.exec("DELETE FROM game_metrics WHERE metric = 'rank_new_trending' AND day <> date('now', 'localtime')");
+  assert.deepEqual(repo.trendOf('2').reasons, []);
+});

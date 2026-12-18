@@ -1593,6 +1593,13 @@ td.num .signal-line { justify-content: flex-end; }
 .steam-capsule { width: 80px; height: 30px; border-radius: 4px; flex: none; background: var(--color-muted); object-fit: cover; }
 .steam-table .steam-tags { max-width: 220px; white-space: normal; font-size: var(--text-sm); color: var(--color-muted-fg); }
 .steam-mobiles { white-space: nowrap; }
+/* New & Trending: why a game is on the chart, one badge per signal (strong ones green, context ones grey). */
+.steam-why { min-width: 200px; max-width: 280px; }
+.steam-why-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.steam-why-list .badge { white-space: nowrap; }
+.steam-why-list .badge-hot { background: var(--color-growth-soft); color: var(--color-growth); }
+.steam-why-empty { font-size: var(--text-xs); color: var(--color-muted-fg); }
+.steam-why-panel { display: flex; flex-direction: column; gap: var(--space-2); }
 /* A Steam or web game's mobile versions (16/12/2026): drawn as WeChat · Douyin's Bản app, behind a divider. */
 .steam-table .mini-ios { min-width: 260px; max-width: 300px; border-left: 2px solid var(--color-border); }
 .steam-table td.num, .steam-table th.num { white-space: nowrap; }
