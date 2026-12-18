@@ -8,7 +8,7 @@ async function call(path, body) {
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? `Lỗi ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error ?? `Lỗi ${res.status}`), { data });
   return data;
 }
 
@@ -45,13 +45,17 @@ function drawGoogleButton(clientId) {
   document.head.append(script);
 }
 
-function showLanForm(requirePasscode) {
+// Gmail alone for a regular user or an admin; an Owner account is asked for the internal passcode too, so its field
+// appears only when the server answers needPasscode for the email typed.
+function showLanForm() {
   const form = $('gateLan');
+  const pass = $('gatePasscode');
   form.hidden = false;
-  if (requirePasscode) {
-    $('gatePasscode').hidden = false;
-    $('gatePasscode').required = true;
-  }
+  form.elements.email.addEventListener('input', () => {
+    pass.hidden = true;
+    pass.required = false;
+    pass.value = '';
+  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     $('gateError').hidden = true;
@@ -62,12 +66,17 @@ function showLanForm(requirePasscode) {
       reload();
     } catch (err) {
       showError(err.message);
+      if (err.data?.needPasscode) {
+        pass.hidden = false;
+        pass.required = true;
+        pass.focus();
+      }
     }
   });
 }
 
 try {
-  const { clientId, user, lanPasscodeRequired } = await call('/api/me');
+  const { clientId, user } = await call('/api/me');
   if (user) {
     $('gateTitle').textContent = `Tài khoản ${user.email} chưa được cấp quyền`;
     $('gateGoogle').hidden = true;
@@ -77,7 +86,7 @@ try {
   } else if (clientId && clientId !== 'local-demo' && canUseGoogleOrigin()) {
     drawGoogleButton(clientId);
   } else {
-    showLanForm(Boolean(lanPasscodeRequired));
+    showLanForm();
   }
 } catch (err) {
   showError(err.message);

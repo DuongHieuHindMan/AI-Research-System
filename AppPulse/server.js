@@ -261,9 +261,13 @@ async function handleApi(req, res, urlObj, auth) {
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return sendJson(res, { error: 'Vui lòng nhập địa chỉ Gmail hợp lệ.' }, 400);
     }
+    // The internal passcode guards Owner accounts only: a regular user or an admin signs in with the Gmail alone
+    // (the IP layer has already let the machine in). The form shows the passcode field once this answers needPasscode.
     const reqPass = getLanPasscode();
-    if (reqPass && String(passcode ?? '') !== reqPass) {
-      return sendJson(res, { error: 'Mã truy cập nội bộ không đúng.' }, 401);
+    const ownerAccount = isOwnerEmail(cleanEmail) || Boolean(db.prepare('SELECT owner FROM users WHERE email = ?').get(cleanEmail)?.owner);
+    if (reqPass && ownerAccount) {
+      if (!String(passcode ?? '')) return sendJson(res, { error: 'Tài khoản Owner: nhập thêm mã truy cập nội bộ.', needPasscode: true }, 401);
+      if (String(passcode) !== reqPass) return sendJson(res, { error: 'Mã truy cập nội bộ không đúng.', needPasscode: true }, 401);
     }
     recordUserLogin({ email: cleanEmail, name: cleanEmail.split('@')[0], picture: null });
     const token = createSession(cleanEmail);
