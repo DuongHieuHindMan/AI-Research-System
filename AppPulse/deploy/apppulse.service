@@ -1,0 +1,16 @@
+# systemd user unit: ~/.config/systemd/user/apppulse.service (needs `loginctl enable-linger` to run without a login)
+[Unit]
+Description=Gplay Research (AppPulse)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=/data/longterm/apppulse/app
+# The server clock is UTC: the 6:00 schedule and the per-day rows follow Vietnam time.
+Environment=TZ=Asia/Ho_Chi_Minh NODE_ENV=production
+ExecStart=%h/.nvm/versions/node/v22.16.0/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -103,3 +103,12 @@ Chạy `crontab -e` và thêm dòng sau để tự động kéo dữ liệu mớ
 0 6 * * * cd /opt/apppulse && /usr/bin/node src/sync.js --run --countries=us,jp,kr,vn,gb >> /opt/apppulse/data/sync.log 2>&1
 ```
 
+### Server nội bộ (đang dùng): không cần cron
+Web chạy bằng systemd user service [deploy/apppulse.service](deploy/apppulse.service) và tự đồng bộ theo lịch trong app: nguồn miễn phí mỗi ngày lúc 6h00 sáng VN, AppstoreSpy theo chu kỳ trong Admin Tools. **Không** thêm dòng cron ở trên: dữ liệu sẽ bị kéo hai lần và tốn thêm credit. Chỉ một máy được chạy app với key AppstoreSpy.
+```bash
+cp deploy/apppulse.service ~/.config/systemd/user/ && loginctl enable-linger
+systemctl --user daemon-reload && systemctl --user enable --now apppulse
+systemctl --user restart apppulse        # sau khi cập nhật code
+journalctl --user -u apppulse -f         # xem log
+```
+Fill tay một vài nguồn: `TZ=Asia/Ho_Chi_Minh node src/sync.js --free-only --sources=web,steam`

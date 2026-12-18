@@ -147,8 +147,15 @@ const moduleCli = flags.length ? platforms().flatMap(p => Object.entries(p.cli ?
 if (moduleCli) {
   await moduleCli[1]();
 } else if (process.argv.includes('--free-only')) {
-  console.log(`Starting free sources sync (${freePlatforms().map(p => p.label).join(', ')})...`);
-  const st = await runFreeSourcesSync();
+  // --sources=web,steam limits the run to those platform ids; an unknown id stops it instead of silently syncing nothing.
+  const asked = process.argv.find(a => a.startsWith('--sources='))?.split('=')[1].split(',').filter(Boolean);
+  const unknown = (asked ?? []).filter(id => !freePlatforms().some(p => p.id === id));
+  if (unknown.length) {
+    console.error(`--sources: unknown platform ${unknown.join(', ')} (have ${freePlatforms().map(p => p.id).join(', ')})`);
+    process.exit(2);
+  }
+  console.log(`Starting free sources sync (${freePlatforms().filter(p => !asked || asked.includes(p.id)).map(p => p.label).join(', ')})...`);
+  const st = await runFreeSourcesSync(asked ? { sources: asked } : {});
   console.log('Free sync finished:', JSON.stringify({ error: st.error, errors: st.errors, log: st.log }, null, 2));
 } else if (process.argv.includes('--run')) {
   const clearMock = process.argv.includes('--clear-mock');

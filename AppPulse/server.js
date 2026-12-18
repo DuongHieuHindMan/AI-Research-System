@@ -535,5 +535,5 @@ server.listen(PORT, HOST, () => {
   const sched = getScheduleConfig();
   console.log(`Scheduled sync: ${sched.enabled ? `ON after ${sched.hour}:00 · free daily · AppstoreSpy every ${sched.spyEveryDays}d (${sched.countries.join(',')}) · charts every ${sched.monthlyEveryDays}d, ${sched.monthlyLimit} apps · keeps ${sched.minReserve} credits` : 'OFF'} (last free ${sched.lastFree ?? 'never'}, spy ${sched.lastSpy ?? 'never'}, charts ${sched.lastMonthly ?? 'never'})`);
   setTimeout(() => runScheduledSyncsIfDue(), 90_000);
-  setInterval(() => runScheduledSyncsIfDue(), 30 * 60_000);
+  setInterval(() => runScheduledSyncsIfDue(), 5 * 60_000); // every 5 minutes, so a 6:00 schedule starts by 6:05
 });

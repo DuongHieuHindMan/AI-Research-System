@@ -1,5 +1,5 @@
 // Scheduled syncs (moved from main's src/sync.js when merging the platform-module refactor): the server calls
-// runScheduledSyncsIfDue every 30 minutes. It uses the app-level runRealSync / runFreeSourcesSync and the mobile
+// runScheduledSyncsIfDue every 5 minutes. It uses the app-level runRealSync / runFreeSourcesSync and the mobile
 // module's AppstoreSpy helpers, so it lives here rather than in src/sync.js, which names no platform.
 import { db, getSetting, parseJson, setSetting } from './db.js';
 import { runFreeSourcesSync, runRealSync, syncState } from './sync.js';
@@ -46,7 +46,7 @@ export function getScheduleConfig() {
 
 let scheduling = false;
 
-/** Called every 30 minutes by the server: runs whatever is due, one job after another. Each day is marked before its run so a crash cannot loop. */
+/** Called every 5 minutes by the server: runs whatever is due, one job after another. Each day is marked before its run so a crash cannot loop. */
 export async function runScheduledSyncsIfDue() {
   const cfg = getScheduleConfig();
   const today = new Date().toLocaleDateString('en-CA');
