@@ -148,9 +148,53 @@ document.addEventListener('click', e => {
 
   const said = btn.dataset.copySaid ?? 'Đã copy link';
 
-  navigator.clipboard.writeText(btn.dataset.copy).then(() => toast(said), () => toast('Không copy được'));
+  copyText(btn.dataset.copy, btn).then(() => toast(said), () => toast('Không copy được'));
 
 });
+
+
+
+// The Clipboard API exists only on https and localhost; over the LAN (plain http) navigator.clipboard is undefined, so
+// the text is copied the old way: selected in a hidden textarea. The textarea goes beside the button, because an open
+// modal dialog (a game's page) makes everything outside it inert, where nothing can be selected.
+
+export function copyText(text, near = document.body) {
+
+  if (window.isSecureContext && navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).catch(() => legacyCopy(text, near));
+
+  return legacyCopy(text, near);
+
+}
+
+
+
+function legacyCopy(text, near) {
+
+  const host = near.closest?.('dialog[open]') ?? document.body;
+
+  const ta = document.createElement('textarea');
+
+  ta.value = text;
+
+  ta.setAttribute('readonly', '');
+
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+
+  host.append(ta);
+
+  ta.select();
+
+  let ok = false;
+
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+
+  ta.remove();
+
+  near.focus?.({ preventScroll: true });
+
+  return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+
+}
 
 
 

@@ -2,7 +2,7 @@
 
 // goes through here, so all copies of a game's star change together.
 
-import { $, api, esc, icon, role, safeUrl, toast } from './ui.js';
+import { $, api, copyText, esc, icon, role, safeUrl, toast } from './ui.js';
 
 
 
@@ -594,7 +594,7 @@ function copyShareLink() {
 
   const link = $('#shareLink');
 
-  navigator.clipboard.writeText(link.value).then(() => flash($('#shareCopy'), 'Đã copy'), () => {
+  copyText(link.value, $('#shareCopy')).then(() => flash($('#shareCopy'), 'Đã copy'), () => {
 
     link.select();
 
