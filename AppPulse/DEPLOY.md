@@ -112,3 +112,15 @@ systemctl --user restart apppulse        # sau khi cập nhật code
 journalctl --user -u apppulse -f         # xem log
 ```
 Fill tay một vài nguồn: `TZ=Asia/Ho_Chi_Minh node src/sync.js --free-only --sources=web,steam`
+
+### Quy trình làm việc nhóm và deploy lên server nội bộ (192.168.100.11)
+GitHub là bản code chuẩn duy nhất; không ai sửa code trực tiếp trên server.
+1. **Trước khi code và trước khi push:** `git pull`.
+2. **Code và test trên máy mình.** Chạy thử server thì để trống `APPSTORESPY_API_KEY` trong `.env` máy mình (chỉ server giữ key, nếu không máy mình sẽ tự đồng bộ theo lịch và tiêu credit) và dùng cổng khác, ví dụ `PORT=3099`.
+3. **Commit và push:** `git commit` rồi `git push`.
+4. **Deploy** (Git Bash, từ thư mục repo):
+   ```bash
+   bash AppPulse/deploy/deploy-lan.sh            # thêm --skip-tests để bỏ qua test
+   ```
+   Script từ chối deploy nếu máy đang thiếu commit trên GitHub hoặc còn commit chưa push, chạy test, rồi gửi **toàn bộ** code của commit đó lên server bằng một kết nối ssh (chỉ hỏi mật khẩu một lần). Trên server: sao lưu code cũ vào `~/apppulse-backup-*.tgz` (giữ 10 bản gần nhất), chép code mới, ghi commit vào `.deployed-commit`, khởi động lại service. `.env`, `data/` trên server không bị đụng tới; file lạ không có trong git chỉ được liệt kê, không bị xoá.
+5. **Quay lại bản trước** (trên server): `cd /data/longterm/apppulse/app && tar -xzf ~/apppulse-backup-<ngày-giờ>.tgz && systemctl --user restart apppulse`.
