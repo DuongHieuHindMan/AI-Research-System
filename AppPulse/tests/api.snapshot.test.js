@@ -46,8 +46,9 @@ before(async () => {
   fs.copyFileSync(FIXTURE, path.join(dir, 'apppulse.db'));
   child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    // no AppstoreSpy key: the server never calls the paid API from a test, whatever .env holds
-    env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', APPSTORESPY_API_KEY: '' },
+    // no AppstoreSpy key: the server never calls the paid API from a test, whatever .env holds;
+    // the fixture's owner is user1, and owners follow OWNER_EMAIL at start, so the test names it instead of reading .env
+    env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT), HOST: '127.0.0.1', APPSTORESPY_API_KEY: '', OWNER_EMAIL: 'user1@example.test' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

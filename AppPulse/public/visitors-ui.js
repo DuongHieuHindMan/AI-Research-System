@@ -36,15 +36,20 @@ function render({ activeMinutes, active, home, visitors }) {
     : '<p class="hint">Chưa có ai truy cập qua domain.</p>';
 }
 
+// An OWNER_EMAIL owner is fixed (changed in .env only), and nobody unticks their own Owner; the server refuses both too.
+const ownerLock = u => (u.envOwner ? ' disabled title="Owner trong file .env"'
+  : u.self && u.owner ? ' disabled title="Không thể tự bỏ quyền Owner của chính mình"' : '');
+
 function renderUsers({ users }) {
   $('#usersCount').textContent = `(${users.length.toLocaleString('vi-VN')})`;
   $('#usersList').innerHTML = users.length
     ? `<table class="mini-table"><thead><tr>
-        <th>Gmail</th><th>Được xem</th><th>Admin</th><th>Tên</th><th>Lần đầu</th><th>Lần cuối</th><th class="num">Đã lưu</th><th class="num">Thiết bị</th>
+        <th>Gmail</th><th>Được xem</th><th>Admin</th><th>Owner</th><th>Tên</th><th>Lần đầu</th><th>Lần cuối</th><th class="num">Đã lưu</th><th class="num">Thiết bị</th>
       </tr></thead><tbody>${users.map(u => `<tr>
         <td>${esc(u.email)}${u.invited ? ` <button type="button" class="icon-btn user-remove" data-user-remove data-email="${esc(u.email)}" aria-label="Xoá" title="Xoá">${icon('x')}</button>` : ''}</td>
         <td><input type="checkbox" data-user-tick="allowed" data-email="${esc(u.email)}"${u.allowed || u.owner ? ' checked' : ''}${u.owner ? ' disabled title="Owner"' : ''} aria-label="Được xem"></td>
         <td><input type="checkbox" data-user-tick="admin" data-email="${esc(u.email)}"${u.admin || u.owner ? ' checked' : ''}${u.owner ? ' disabled title="Owner"' : ''} aria-label="Admin"></td>
+        <td><input type="checkbox" data-user-tick="owner" data-email="${esc(u.email)}"${u.owner ? ' checked' : ''}${ownerLock(u)} aria-label="Owner"></td>
         <td>${u.invited ? NIL : esc(u.name ?? '')}</td>
         <td>${u.invited ? NIL : esc(stamp(Date.parse(u.firstLogin)))}</td>
         <td>${u.invited ? NIL : esc(stamp(Date.parse(u.lastLogin)))}</td>
@@ -70,6 +75,11 @@ async function changeUsers(change, body) {
 
 async function setUserTick(box) {
   const tick = box.dataset.userTick;
+  // Owner is everything (settings, credits, deleting games, granting Owner), so it is asked once more.
+  if (tick === 'owner' && box.checked && !confirm(`Cấp quyền Owner cho ${box.dataset.email}? Owner có toàn quyền: cài đặt, credit, xoá game, cấp quyền cho người khác.`)) {
+    box.checked = false;
+    return;
+  }
   if (!(await changeUsers(tick, { email: box.dataset.email, [tick]: box.checked }))) box.checked = !box.checked;
 }
 

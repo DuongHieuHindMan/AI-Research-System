@@ -18,11 +18,15 @@ import {
   deleteSession,
   getGoogleClientId,
   getLanPasscode,
+  getNetworkAllowList,
+  isNetworkAllowed,
+  isOwnerEmail,
   parseCookies,
   recordUserLogin,
   resolveAuth,
   SESSION_COOKIE,
   sessionCookieHeader,
+  syncOwnersFromEnv,
   verifyGoogleCredential,
 } from './src/auth.js';
 import { seedDatabase } from './src/seed.js';
@@ -47,6 +51,8 @@ process.on('unhandledRejection', err => console.error(`[${new Date().toISOString
 await loadPlatforms();
 // Ensure base users & settings exist on fresh DB
 seedDatabase(false);
+// Owners are whoever OWNER_EMAIL lists (one or more emails); the users table follows it on every start.
+syncOwnersFromEnv();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -180,12 +186,14 @@ function recordVisit(req, pathname, auth) {
   liveVisitors.set(key, prev);
 }
 
-function getAllUsersResponse() {
+// `envOwner`: listed in OWNER_EMAIL, so its Owner tick is fixed; `self`: the account asking, which cannot untick itself.
+function getAllUsersResponse(selfEmail = null) {
   const rows = db.prepare('SELECT * FROM users ORDER BY owner DESC, admin DESC, allowed DESC, email ASC').all();
   const favCounts = new Map(db.prepare('SELECT user_email, COUNT(*) AS n FROM favorites GROUP BY user_email').all().map(r => [r.user_email, r.n]));
   return {
     users: rows.map(u => ({
       email: u.email, name: u.name, allowed: Boolean(u.allowed), admin: Boolean(u.admin), owner: Boolean(u.owner),
+      envOwner: isOwnerEmail(u.email), self: Boolean(selfEmail) && u.email === selfEmail,
       invited: Boolean(u.invited), firstLogin: u.first_login, lastLogin: u.last_login,
       saved: favCounts.get(u.email) ?? 0, devices: u.invited ? 0 : 1,
     })),
@@ -411,8 +419,8 @@ async function handleApi(req, res, urlObj, auth) {
     const visitors = [...liveVisitors.values()].map(v => ({ ...v, accounts: [...v.accounts], active: v.lastSeen >= cutoff })).sort((a, b) => b.lastSeen - a.lastSeen);
     return sendJson(res, { activeMinutes, active: visitors.filter(v => v.active).length, home: '127.0.0.1', visitors });
   }
-  if (pathname === '/api/users' && method === 'GET') return sendJson(res, getAllUsersResponse());
-  const userAction = pathname.match(/^\/api\/users\/(add|remove|allowed|admin)$/);
+  if (pathname === '/api/users' && method === 'GET') return sendJson(res, getAllUsersResponse(userEmail));
+  const userAction = pathname.match(/^\/api\/users\/(add|remove|allowed|admin|owner)$/);
   if (userAction && method === 'POST') {
     const act = userAction[1];
     const body = await readBody(req);
@@ -426,8 +434,16 @@ async function handleApi(req, res, urlObj, auth) {
     } else if (act === 'admin') {
       const on = body.admin ? 1 : 0;
       db.prepare('UPDATE users SET admin = ?, allowed = CASE WHEN ? = 1 THEN 1 ELSE allowed END WHERE email = ? AND owner = 0').run(on, on, email);
+    } else if (act === 'owner') {
+      // Owner by hand, like Admin: ticking makes the account owner (and admin, allowed); unticking leaves it admin.
+      // The emails OWNER_EMAIL lists stay owners whatever is ticked, and nobody unticks their own Owner.
+      const on = body.owner ? 1 : 0;
+      if (isOwnerEmail(email)) return sendJson(res, { error: 'Email này là Owner trong file .env: sửa OWNER_EMAIL trong .env để đổi.' }, 400);
+      if (!on && email === userEmail) return sendJson(res, { error: 'Không thể tự bỏ quyền Owner của chính mình.' }, 400);
+      if (on) db.prepare('UPDATE users SET owner = 1, admin = 1, allowed = 1 WHERE email = ?').run(email);
+      else db.prepare('UPDATE users SET owner = 0 WHERE email = ?').run(email);
     }
-    return sendJson(res, getAllUsersResponse());
+    return sendJson(res, getAllUsersResponse(userEmail));
   }
   if (pathname === '/api/visits' && method === 'GET') {
     const visits = db.prepare('SELECT * FROM visits ORDER BY id DESC LIMIT 100').all().map(v => ({
@@ -456,10 +472,27 @@ async function handleApi(req, res, urlObj, auth) {
 
 const PUBLIC_GATE_ASSETS = new Set(['/styles.css', '/gate.js']);
 
+// Shown to a machine outside the internal network: it never reaches the Gmail step, nor any file of the app.
+function sendNetworkDenied(res, pathname, ip) {
+  if (pathname.startsWith('/api/')) {
+    return sendJson(res, { error: `Máy ${ip} không nằm trong mạng nội bộ được phép truy cập.` }, 403);
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  return sendText(res, `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gplay Research</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:8px;text-align:center;background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;padding:16px">
+<h1 style="font-size:20px;margin:0">Không truy cập được từ mạng này</h1>
+<p style="margin:0;color:#94a3b8">Máy của bạn (${esc(ip)}) không nằm trong mạng nội bộ được phép. Hãy kết nối vào mạng công ty rồi thử lại.</p>
+</body></html>`, 'text/html; charset=utf-8', 403);
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const { pathname } = urlObj;
+    // Layer 1, before anything else: a machine connected straight to the server must be on the internal network.
+    if (!isNetworkAllowed(req)) {
+      return sendNetworkDenied(res, pathname, (req.socket?.remoteAddress || '').replace(/^::ffff:/, ''));
+    }
     const auth = resolveAuth(req, urlObj);
     recordVisit(req, pathname, auth);
 
@@ -526,6 +559,9 @@ server.listen(PORT, HOST, () => {
   for (const ip of getLanIps()) {
     console.log(`Gplay Research LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }
+  const net = getNetworkAllowList();
+  console.log(`LAN IP allow list${net.usingDefault ? ' (default: private ranges)' : ''}: ${net.rules.map(r => r.entry).join(', ') || 'none (LAN closed)'}`);
+  if (net.invalid.length) console.warn(`LAN_ALLOWED_IPS: ignored invalid entries: ${net.invalid.join(', ')}`);
   // Daily installs are refreshed at most once a day (see runDailyRefreshIfDue); opening pages never triggers it.
   const dailyCfg = getDailyRefreshConfig();
   console.log(`Daily installs refresh: ${dailyCfg.enabled ? `ON, ${dailyCfg.limit} games/day after ${dailyCfg.hour}:00, keeps ${dailyCfg.minReserve} credits` : 'OFF'} (last run ${dailyCfg.lastRun ?? 'never'})`);

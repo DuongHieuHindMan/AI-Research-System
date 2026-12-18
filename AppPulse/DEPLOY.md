@@ -21,8 +21,8 @@ Copy toàn bộ thư mục `AppPulse` (mã nguồn của Gplay Research) lên se
 PORT=3080
 HOST=127.0.0.1
 
-# Gmail của bạn (tự động có toàn quyền Owner kể cả khi truy cập từ xa qua domain)
-OWNER_EMAIL=your-gmail@gmail.com
+# Gmail Owner (toàn quyền kể cả khi truy cập từ xa qua domain); nhiều Owner thì cách nhau bằng dấu phẩy
+OWNER_EMAIL=your-gmail@gmail.com, partner@gmail.com
 
 # Dán Google Client ID vừa tạo ở Bước 1 (khi có biến này, cổng LAN tự tắt và chỉ chấp nhận Google Sign-In thật)
 GOOGLE_CLIENT_ID=xxxx-xxxx.apps.googleusercontent.com

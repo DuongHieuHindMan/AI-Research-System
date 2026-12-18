@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db } from './db.js';
+import { networkAllowed, parseAllowList } from './lib/netallow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ENV_PATH = path.join(__dirname, '..', '.env');
@@ -42,13 +43,37 @@ export function getGoogleClientId() {
   return (process.env.GOOGLE_CLIENT_ID || '').trim() || null;
 }
 
+// OWNER_EMAIL holds one or more emails, separated by commas, semicolons or spaces: every one of them is an owner.
+export function getOwnerEmails() {
+  return String(process.env.OWNER_EMAIL || '').split(/[\s,;]+/).map(s => s.trim().toLowerCase()).filter(s => s.includes('@'));
+}
+
+/** The first owner: the account a request from this machine acts as when nobody signed in on it. */
 export function getOwnerEmail() {
-  return (process.env.OWNER_EMAIL || '').trim().toLowerCase() || null;
+  return getOwnerEmails()[0] ?? null;
+}
+
+export const isOwnerEmail = email => getOwnerEmails().includes(String(email ?? '').trim().toLowerCase());
+
+/**
+ * Owners are of two kinds: the emails OWNER_EMAIL lists, fixed (Admin Tools cannot untick them), and the accounts an
+ * owner ticked Owner on in Admin Tools (users.owner). At start every listed email that has signed in before is
+ * marked owner; nobody is unmarked, so an Owner ticked by hand outlives a restart.
+ */
+export function syncOwnersFromEnv() {
+  const owners = getOwnerEmails();
+  if (!owners.length) return;
+  db.prepare(`UPDATE users SET owner = 1, admin = 1, allowed = 1 WHERE email IN (${owners.map(() => '?').join(',')})`).run(...owners);
 }
 
 export function getLanPasscode() {
   return (process.env.LAN_PASSCODE || '').trim() || null;
 }
+
+// The internal-network layer that comes before the Gmail step (see lib/netallow.js); read once, as .env is.
+const NETWORK = parseAllowList(process.env.LAN_ALLOWED_IPS);
+export const getNetworkAllowList = () => NETWORK;
+export const isNetworkAllowed = req => networkAllowed(req, NETWORK.rules);
 
 export function parseCookies(req) {
   const header = req.headers.cookie || '';
@@ -157,9 +182,9 @@ export function resolveAuth(req, urlObj) {
   if (!sessionUser) {
     return { local: false, user: null, role: 'user', allowed: false, turnedAway: true };
   }
-  const isOwnerEmail = Boolean(sessionUser.owner) || (getOwnerEmail() && sessionUser.email === getOwnerEmail());
-  const isAllowed = isOwnerEmail || Boolean(sessionUser.allowed);
-  const role = isOwnerEmail ? 'owner' : sessionUser.admin && isAllowed ? 'admin' : 'user';
+  const owner = Boolean(sessionUser.owner) || isOwnerEmail(sessionUser.email);
+  const isAllowed = owner || Boolean(sessionUser.allowed);
+  const role = owner ? 'owner' : sessionUser.admin && isAllowed ? 'admin' : 'user';
   return {
     local: false,
     user: sessionUser,
@@ -200,12 +225,12 @@ export async function verifyGoogleCredential(credential) {
 /**
  * Records or updates a user login in SQLite without automatically granting `allowed` to strangers!
  * If the owner previously invited/added the email in Admin Tools -> Người dùng, `allowed` is preserved (1).
- * If the email matches OWNER_EMAIL in .env, it automatically gets owner=1, admin=1, allowed=1.
+ * If the email is one of OWNER_EMAIL's in .env, it automatically gets owner=1, admin=1, allowed=1.
  */
 export function recordUserLogin({ email, name, picture }) {
   const cleanEmail = email.trim().toLowerCase();
   const nowIso = new Date().toISOString();
-  const isOwner = getOwnerEmail() && cleanEmail === getOwnerEmail();
+  const isOwner = isOwnerEmail(cleanEmail);
   const existing = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
 
   if (existing) {
