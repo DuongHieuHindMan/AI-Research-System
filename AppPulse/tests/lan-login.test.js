@@ -11,16 +11,17 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 3700 + (process.pid % 90);
 const base = `http://127.0.0.1:${PORT}`;
+const base2 = `http://127.0.0.1:${PORT + 100}`;
 
-async function post(p, body, cookie) {
-  const res = await fetch(base + p, {
+async function post(p, body, cookie, at = base) {
+  const res = await fetch(at + p, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
 }
-const lan = (email, passcode) => post('/api/auth/lan', passcode == null ? { email } : { email, passcode });
+const lan = (email, passcode, at = base) => post('/api/auth/lan', passcode == null ? { email } : { email, passcode }, null, at);
 
 test('LAN sign-in asks the passcode of Owner accounts only', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apppulse-lan-'));
@@ -68,6 +69,29 @@ test('LAN sign-in asks the passcode of Owner accounts only', async () => {
     r = await lan('hand@x.test');
     assert.equal(r.status, 200);
     assert.equal(r.body.role, 'admin');
+  } finally {
+    child.kill();
+  }
+});
+
+test('with no LAN_PASSCODE an Owner cannot sign in over the LAN; others still can', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apppulse-lan-'));
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, APPPULSE_DATA_DIR: dir, PORT: String(PORT + 100), HOST: '127.0.0.1', APPSTORESPY_API_KEY: '', REQUIRE_AUTH_LOCAL: '1', OWNER_EMAIL: 'boss@x.test', LAN_PASSCODE: '' },
+    stdio: 'ignore',
+  });
+  try {
+    for (let i = 0; i < 100; i++) {
+      try { await fetch(`${base2}/api/me`); break; } catch { await new Promise(r => setTimeout(r, 100)); }
+    }
+    for (const passcode of [undefined, '', 'anything']) {
+      const r = await lan('boss@x.test', passcode, base2);
+      assert.equal(r.status, 403);
+      assert.equal(r.cookie, undefined);
+    }
+    const r = await lan('viewer@x.test', null, base2);
+    assert.equal(r.status, 200);
   } finally {
     child.kill();
   }

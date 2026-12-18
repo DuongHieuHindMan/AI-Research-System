@@ -263,9 +263,11 @@ async function handleApi(req, res, urlObj, auth) {
     }
     // The internal passcode guards Owner accounts only: a regular user or an admin signs in with the Gmail alone
     // (the IP layer has already let the machine in). The form shows the passcode field once this answers needPasscode.
+    // With no LAN_PASSCODE set an Owner cannot sign in over the LAN at all: the account is never let in on the Gmail alone.
     const reqPass = getLanPasscode();
     const ownerAccount = isOwnerEmail(cleanEmail) || Boolean(db.prepare('SELECT owner FROM users WHERE email = ?').get(cleanEmail)?.owner);
-    if (reqPass && ownerAccount) {
+    if (ownerAccount) {
+      if (!reqPass) return sendJson(res, { error: 'Tài khoản Owner cần mã truy cập nội bộ, nhưng server chưa đặt LAN_PASSCODE trong .env. Đặt mã rồi khởi động lại server.' }, 403);
       if (!String(passcode ?? '')) return sendJson(res, { error: 'Tài khoản Owner: nhập thêm mã truy cập nội bộ.', needPasscode: true }, 401);
       if (String(passcode) !== reqPass) return sendJson(res, { error: 'Mã truy cập nội bộ không đúng.', needPasscode: true }, 401);
     }
@@ -564,6 +566,7 @@ server.listen(PORT, HOST, () => {
     console.log(`Gplay Research LAN access (Gmail Gate active): http://${ip}:${PORT}/`);
   }
   const net = getNetworkAllowList();
+  console.log(getLanPasscode() ? 'LAN passcode for Owner accounts: SET' : 'LAN passcode for Owner accounts: NOT SET (Owner accounts cannot sign in over the LAN)');
   console.log(`LAN IP allow list${net.usingDefault ? ' (default: private ranges)' : ''}: ${net.rules.map(r => r.entry).join(', ') || 'none (LAN closed)'}`);
   if (net.invalid.length) console.warn(`LAN_ALLOWED_IPS: ignored invalid entries: ${net.invalid.join(', ')}`);
   // Daily installs are refreshed at most once a day (see runDailyRefreshIfDue); opening pages never triggers it.
