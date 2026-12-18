@@ -9,6 +9,17 @@ import { importRealApp } from './sync.js';
 
 const NO_SPY_KEY = 'Chưa cấu hình APPSTORESPY_API_KEY trong file .env';
 const SPY_CHART_ADMIN_ONLY = 'Chỉ Admin trở lên được lấy biểu đồ AppstoreSpy';
+const SPY_CHART_VIEW_ADMIN_ONLY = 'Chỉ Admin trở lên được xem biểu đồ 12 tháng';
+
+// The 12-month chart (apps.monthly_json) is the admins' alone, even one already bought (user, 18/12/2026): every answer
+// a visitor gets from this module leaves out each `monthly` it holds, in a list, a game or a publisher's games.
+const withoutMonthly = v => (Array.isArray(v) ? v.map(withoutMonthly)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'monthly').map(([k, x]) => [k, withoutMonthly(x)]))
+    : v);
+const chartsForAdminsOnly = r => ({
+  ...r,
+  handler: ctx => r.handler(ctx.isAdmin ? ctx : { ...ctx, json: (body, status) => ctx.json(withoutMonthly(body), status) }),
+});
 
 // apps.monthly_json as the chart endpoints answer it; the daily series is stored as a list of points or packed (start, step, ipd).
 function formatMonthlyPayload(monthly) {
@@ -152,8 +163,9 @@ async function appRoute(ctx) {
   }
 
   if (action === 'meta-ads') return ctx.json(app.metaAds ?? { found: false });
-  // GET reads what the sync or an earlier click already bought; POST (Admin) buys it from AppstoreSpy.
+  // GET (Admin) reads what the sync or an earlier click already bought; POST (Admin) buys it from AppstoreSpy.
   if (action === 'spy-monthly' || action === 'spy-daily' || action === 'spy-chart') {
+    if (!ctx.isAdmin) return ctx.json({ error: SPY_CHART_VIEW_ADMIN_ONLY }, 403);
     if (method === 'GET') {
       return ctx.json(formatMonthlyPayload(app.monthly));
     }
@@ -220,7 +232,7 @@ async function appRoute(ctx) {
 }
 
 export const routes = [
-  // Lists: open to every authorized user.
+  // Lists: open to every authorized user (a visitor's without the 12-month charts, see chartsForAdminsOnly).
   {
     method: 'GET', path: /^\/api\/apps$/, handler: ctx => {
       const out = listApps(ctx.searchParams, ctx.userEmail);
@@ -346,4 +358,4 @@ export const routes = [
   { method: 'GET', path: /^\/api\/pair-check\/signals$/, role: 'owner', handler: ctx => ctx.json({ description: 0.35, screenshots: 1, studioPairs: 0 }) },
   { method: 'GET', path: /^\/api\/spy\/credits$/, role: 'owner', handler: async ctx => ctx.json(await fetchSpyCredits({ fresh: ctx.searchParams.get('fresh') === '1' })) },
   { method: 'GET', path: /^\/api\/spy\/credits\/log$/, role: 'owner', handler: ctx => ctx.json({ rows: db.prepare('SELECT * FROM credit_log ORDER BY id DESC LIMIT 100').all() }) },
-];
+].map(chartsForAdminsOnly);

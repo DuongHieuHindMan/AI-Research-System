@@ -90,10 +90,8 @@ async function runAction(entry, action, btn) {
   const key = current;
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
-  // A visitor's "Xem biểu đồ" only reads the saved chart back: buying one is the admins'.
-  const readOnly = action === 'spy-chart' && !isAdmin;
   try {
-    const data = await api(`${appBase(entry.app.store, entry.app.id)}/${readOnly ? 'spy-monthly' : action}`, readOnly ? undefined : {
+    const data = await api(`${appBase(entry.app.store, entry.app.id)}/${action}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
     });
     if (current !== key) return;
@@ -108,7 +106,7 @@ async function runAction(entry, action, btn) {
     btn.removeAttribute('aria-busy');
   } finally {
     // The call spent credits, or found the plan gone; either way the header balance is out of date.
-    if (action.startsWith('spy-') && !readOnly) refreshCredits();
+    if (action.startsWith('spy-')) refreshCredits();
   }
 }
 
@@ -477,16 +475,16 @@ const CHART_MAX_AGE_DAYS = 7; // the server's CHART_MAX_AGE_MS: older than this,
 
 // The 12-month chart's button, before it is asked for. A click on it (spy-chart) leaves the choice to the server: a
 // chart fetched within the week is read back from the database at no cost, a missing or older one is fetched anew.
-// A visitor cannot buy one, so only a game with a chart already saved gets the button, which then reads it back.
+// The chart is the admins' alone, even one already saved (user, 18/12/2026): a visitor's panel has no section for it.
 function renderSpyOpenButton(entry) {
   const slot = panelEl(appKey(entry.app))?.querySelector('.spy-monthly');
   if (!slot) return;
-  const m = entry.app.monthly;
-  const saved = Boolean(m && (Array.isArray(m.months) || (Array.isArray(m.daily) ? m.daily.length : m.daily?.ipd?.length)));
-  if (!isAdmin && !saved) {
+  if (!isAdmin) {
     slot.innerHTML = '';
     return;
   }
+  const m = entry.app.monthly;
+  const saved = Boolean(m && (Array.isArray(m.months) || (Array.isArray(m.daily) ? m.daily.length : m.daily?.ipd?.length)));
   let note = 'Chưa có biểu đồ. Mở lần đầu sẽ lấy mới từ AppstoreSpy (tốn credit).';
   if (saved) {
     // The oldest part decides, as each part is fetched again once it is over a week old.
@@ -494,8 +492,7 @@ function renderSpyOpenButton(entry) {
     const oldest = times.length ? Math.min(...times) : NaN;
     const ageDays = Number.isFinite(oldest) ? (Date.now() - oldest) / 86_400_000 : Infinity;
     const when = Number.isFinite(oldest) ? new Date(oldest).toLocaleDateString('vi-VN') : '';
-    note = !isAdmin ? `Lấy lần cuối ${when}.`
-      : ageDays < CHART_MAX_AGE_DAYS ? `Lấy lần cuối ${when}, còn mới: mở không tốn credit.`
+    note = ageDays < CHART_MAX_AGE_DAYS ? `Lấy lần cuối ${when}, còn mới: mở không tốn credit.`
         : `Lấy lần cuối ${when}, đã quá ${CHART_MAX_AGE_DAYS} ngày: mở sẽ lấy mới (tốn credit).`;
   }
   slot.innerHTML = `<h3>Doanh thu và lượt tải 12 tháng</h3>
@@ -963,13 +960,14 @@ const DEVELOPER_COLUMNS = [
   { id: 'daily', label: t('downloadsDay'), cls: 'num', store: 'gp', dir: 'desc', value: g => g.downloads_daily || null, cell: g => compact(g.downloads_daily || null) },
   { id: 'revenue', label: t('revenueMonth'), cls: 'num', field: 'revenue', dir: 'desc', value: g => g.revenue_month, cell: g => money(g.revenue_month) },
   { id: 'downloads', label: t('downloadsMonth'), cls: 'num', field: 'downloads', dir: 'desc', value: g => g.downloads_month, cell: g => compact(g.downloads_month || null) },
-  { id: 'trend', label: t('trend'), head: trendHead, cell: g => trendCell(g.monthly) },
+  { id: 'trend', label: t('trend'), head: trendHead, admin: true, cell: g => trendCell(g.monthly) },
 ];
 
 // A game's similar list keeps fewer columns, to fit the detail panel (user, 04/10/2026).
 const SIMILAR_COLUMNS = ['title', 'genre', 'released', 'daily', 'revenue', 'downloads'];
 
-const developerColumns = (store, find) => DEVELOPER_COLUMNS.filter(c => (!c.store || c.store === store) && (!find || SIMILAR_COLUMNS.includes(c.id)));
+// The 12-month chart is the admins' alone (user, 18/12/2026), so a visitor has no Xu hướng column.
+const developerColumns = (store, find) => DEVELOPER_COLUMNS.filter(c => (!c.store || c.store === store) && (!find || SIMILAR_COLUMNS.includes(c.id)) && (!c.admin || isAdmin));
 
 function developerHead(sort, store, find = false) {
   return developerColumns(store, find).map(c => {
@@ -1189,6 +1187,10 @@ function renderSpyMonthly(entry, data) {
   const panel = panelEl(appKey(entry.app));
   const slot = panel?.querySelector('.spy-monthly');
   if (!slot) return;
+  if (!isAdmin) {
+    slot.innerHTML = '';
+    return;
+  }
   panel.querySelector('[data-action="spy-daily"]')?.remove();
   // No key configured: nothing to buy, so no button either.
   if (!data || data.available === false) {

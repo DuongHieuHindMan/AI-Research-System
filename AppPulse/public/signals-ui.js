@@ -2,7 +2,7 @@
 // ranking's pager, each row labelled with its group. Rows that came into the list in the last 30 days are marked by an
 // amber bar on their left edge. A game on both stores is one row whose figures stay apart: a line per store,
 // level with that store's logo in the column before them. The Đã lưu tab and a shared list draw the same table through signalTable.
-import { $, compact, esc, icon, money, NIL, relativeAge, rerender, retryImage, STORE_LOGO, STORE_NAME } from './ui.js';
+import { $, compact, esc, icon, isAdmin, money, NIL, relativeAge, rerender, retryImage, STORE_LOGO, STORE_NAME } from './ui.js';
 import { t } from './i18n.js';
 import { trendCell, trendHead } from './trend.js';
 
@@ -48,7 +48,7 @@ export function rowHtml(a) {
     <td class="num signal-extra">${perStore(a.listings, l => compact(l.downloads_daily || null))}</td>
     <td class="num signal-extra" data-field="revenue">${perStore(a.listings, l => money(l.revenue_month))}</td>
     <td class="num signal-extra" data-field="downloads">${perStore(a.listings, l => compact(l.downloads_month || null))}</td>
-    <td>${perStore(a.listings, l => trendCell(l.monthly, l))}</td>
+    ${isAdmin ? `<td>${perStore(a.listings, l => trendCell(l.monthly, l))}</td>` : ''}
   </tr>`;
 }
 
@@ -86,7 +86,7 @@ export function signalTable(rows, head, gameCell, apps = false) {
         ${head('daily', t('downloadsDay'), 'num')}
         ${head('revenue_month', t('revenueMonth'), 'num')}
         ${head('downloads_month', t('downloadsMonth'), 'num')}
-        <th scope="col">${trendHead(true)}</th>
+        ${isAdmin ? `<th scope="col">${trendHead(true)}</th>` : ''}
       </tr></thead>
       <tbody>${rows.map(rowHtml).join('')}</tbody>
     </table>`;

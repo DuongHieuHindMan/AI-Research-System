@@ -1,4 +1,4 @@
-import { $, api, compact, copyName, countryLabel, dateCell, daysSince, domainLink, esc, flagUrl, icon, iconUrl, initSlidingIndicators, isOwner, metric, money, NIL, onPageChange, pagerHtml, rerender, retryImage, STORE_LOGO, STORE_NAME, syncSlidingIndicators, toast, yesNo } from './ui.js';
+import { $, api, compact, copyName, countryLabel, dateCell, daysSince, domainLink, esc, flagUrl, icon, iconUrl, initSlidingIndicators, isAdmin, isOwner, metric, money, NIL, onPageChange, pagerHtml, rerender, retryImage, STORE_LOGO, STORE_NAME, syncSlidingIndicators, toast, yesNo } from './ui.js';
 import { initDrawer } from './drawer.js';
 import { t } from './i18n.js';
 import { rememberChart, trendCell, trendHead } from './trend.js';
@@ -103,7 +103,8 @@ const COLUMNS = [
   { id: 'daily', key: 'ipd', label: t('downloadsDay'), cls: 'num', dir: 'desc', title: 'Chỉ Google Play' },
   { id: 'revenue', key: 'revenue', label: t('revenueMonth'), cls: 'num', field: 'revenue', dir: 'desc', paid: true, title: 'Doanh thu tháng gần nhất theo ước tính, toàn cầu, trước phí cửa hàng' },
   { id: 'downloads', key: 'downloads', label: t('downloadsMonth'), cls: 'num', field: 'downloads', dir: 'desc', paid: true, title: 'Lượt tải tháng gần nhất theo ước tính, toàn cầu. Có cho cả App Store, nơi cửa hàng không công bố số nào' },
-  { id: 'trend', key: null, label: t('trend'), head: () => trendHead(true), paid: true, title: '12 tháng gần nhất, mỗi đường một thang riêng' },
+  // The 12-month chart is the admins' alone (user, 18/12/2026): a visitor's list has no Xu hướng column.
+  { id: 'trend', key: null, label: t('trend'), head: () => trendHead(true), paid: true, admin: true, title: '12 tháng gần nhất, mỗi đường một thang riêng' },
   { id: 'revenue_total', key: 'revenue_total', label: t('revenueTotal'), cls: 'num', dir: 'desc', defaultHidden: true, paid: true, title: 'Doanh thu cộng dồn từ ngày phát hành, số ước tính' },
   { id: 'free', key: 'free', label: t('chartFree'), cls: 'num', dir: 'asc', defaultHidden: true, title: 'Thứ tự Top Free trong các game khớp bộ lọc. Dòng #nhỏ bên dưới là hạng gốc trong bảng của thể loại và quốc gia đang chọn. Số nhạt kèm tên thể loại là hạng trong bảng thể loại chính của game chỉ có thể loại đang lọc là thể loại phụ' },
   { id: 'score', key: 'score', label: t('score'), cls: 'num', dir: 'desc', defaultHidden: true },
@@ -434,7 +435,7 @@ function saveColumns() {
 
 // The dialog lists columns in their current order, so applying it keeps the order set by dragging.
 function renderColumnsList({ order, hidden }) {
-  $('#columnsList').innerHTML = order.filter(id => !COLUMN_BY_ID.get(id).paid || hasPaid()).map(id => `
+  $('#columnsList').innerHTML = order.filter(id => offered(COLUMN_BY_ID.get(id))).map(id => `
     <label class="check"><input type="checkbox" name="col" value="${id}" ${hidden.has(id) ? '' : 'checked'}> ${esc(COLUMN_BY_ID.get(id).label)}</label>`).join('');
 }
 
@@ -474,11 +475,14 @@ function moveColumn(from, to, after) {
 // offered at all, so an expired plan just makes them disappear rather than showing empty columns.
 const hasPaid = () => (state.meta?.spy?.apps ?? 0) > 0;
 
+// A column this user can have at all: a paid one only with paid data behind it, an admin one only for an admin.
+const offered = c => (!c.paid || hasPaid()) && (!c.admin || isAdmin);
+
 // The server makes a game on both stores one row when no store is picked, which a search never picks.
 const bothStores = () => searching() || mobileStore() === '';
 
 const visibleColumns = () => [...COLUMNS.filter(c => c.fixed), ...(bothStores() ? [STORES_COLUMN] : []), ...state.order.map(id => COLUMN_BY_ID.get(id))]
-  .filter(c => !state.hidden.has(c.id) && (!c.paid || hasPaid()) && !(appsShown() && CHART_COLUMNS.has(c.id)));
+  .filter(c => !state.hidden.has(c.id) && offered(c) && !(appsShown() && CHART_COLUMNS.has(c.id)));
 
 // ---------- filters <-> URL ----------
 
